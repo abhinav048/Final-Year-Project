@@ -71,13 +71,20 @@ contract Marketplace is AccessControl, ReentrancyGuard {
         uint256 completedAt;
     }
 
-    ISellerRegistry public sellerRegistry;
-    ISeedRegistry public seedRegistry;
-    ITrustScoreRegistry public trustScoreRegistry;
+    ISellerRegistry public immutable sellerRegistry;
+    ISeedRegistry public immutable seedRegistry;
+    ITrustScoreRegistry public immutable trustScoreRegistry;
 
     uint8 public minTrustScore = 40; // Default safety threshold (0-100)
     uint256 private _orderIdCounter;
     mapping(uint256 => Order) private _orders;
+
+    mapping(address => uint256) public withdrawable;
+    bool public purchasesPaused;
+
+    event PurchasesPaused(bool paused);
+    event EscrowCredited(address indexed beneficiary, uint256 amount);
+    event EscrowWithdrawn(address indexed beneficiary, address indexed recipient, uint256 amount);
 
     event OrderCreated(
         uint256 indexed orderId,
@@ -102,6 +109,9 @@ contract Marketplace is AccessControl, ReentrancyGuard {
         address _seedRegistry,
         address _trustScoreRegistry
     ) {
+        require(defaultAdmin != address(0) && disputeResolver != address(0), "Missing role address");
+        require(_sellerRegistry.code.length != 0 && _seedRegistry.code.length != 0 &&
+            _trustScoreRegistry.code.length != 0, "Missing registry contract");
         _grantRole(DEFAULT_ADMIN_ROLE, defaultAdmin);
         _grantRole(DISPUTE_RESOLVER_ROLE, disputeResolver);
 
@@ -120,6 +130,27 @@ contract Marketplace is AccessControl, ReentrancyGuard {
         emit MinTrustScoreUpdated(old, newMinScore);
     }
 
+    function setPurchasesPaused(bool paused) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        purchasesPaused = paused;
+        emit PurchasesPaused(paused);
+    }
+
+    function _credit(address beneficiary, uint256 amount) private {
+        if (amount == 0) return;
+        withdrawable[beneficiary] += amount;
+        emit EscrowCredited(beneficiary, amount);
+    }
+
+    function withdraw(address payable recipient) external nonReentrant {
+        require(recipient != address(0) && recipient != address(this), "Invalid recipient");
+        uint256 amount = withdrawable[msg.sender];
+        require(amount != 0, "Nothing to withdraw");
+        withdrawable[msg.sender] = 0;
+        (bool sent, ) = recipient.call{value: amount}("");
+        require(sent, "Withdrawal failed");
+        emit EscrowWithdrawn(msg.sender, recipient, amount);
+    }
+
     /**
      * @notice Create an escrow order and lock ETH funds in smart contract
      */
@@ -129,9 +160,12 @@ contract Marketplace is AccessControl, ReentrancyGuard {
         nonReentrant
         returns (uint256)
     {
+        require(!purchasesPaused, "Purchases paused");
         require(quantity > 0, "Quantity must be > 0");
 
         ISeedRegistry.Batch memory batch = seedRegistry.getBatch(batchId);
+        require(batch.status != 2, "Batch revoked");
+        require(msg.sender != batch.seller, "Seller cannot buy own batch");
         require(batch.availableQuantity >= quantity, "Insufficient inventory in batch");
         require(sellerRegistry.isSellerActive(batch.seller), "Seller is not active or is suspended");
 
@@ -171,11 +205,7 @@ contract Marketplace is AccessControl, ReentrancyGuard {
         emit OrderCreated(newOrderId, batchId, msg.sender, batch.seller, quantity, expectedPrice);
         emit PaymentEscrowed(newOrderId, expectedPrice);
 
-        // Refund any excess ETH sent
-        if (msg.value > expectedPrice) {
-            (bool refundOk, ) = payable(msg.sender).call{value: msg.value - expectedPrice}("");
-            require(refundOk, "Refund of excess ETH failed");
-        }
+        _credit(msg.sender, msg.value - expectedPrice);
 
         return newOrderId;
     }
@@ -211,8 +241,7 @@ contract Marketplace is AccessControl, ReentrancyGuard {
         sellerRegistry.recordOrderDelivered(order.seller, true);
 
         uint256 amount = order.totalPrice;
-        (bool sent, ) = payable(order.seller).call{value: amount}("");
-        require(sent, "Failed to release escrow payment to seller");
+        _credit(order.seller, amount);
 
         emit DeliveryConfirmed(orderId);
         emit PaymentReleased(orderId, order.seller, amount);
@@ -258,23 +287,20 @@ contract Marketplace is AccessControl, ReentrancyGuard {
             // Full Refund to Buyer
             order.status = OrderStatus.REFUNDED;
             sellerRegistry.recordDisputeResolved(order.seller, true);
-            (bool refundOk, ) = payable(order.buyer).call{value: amount}("");
-            require(refundOk, "Dispute refund failed");
+            _credit(order.buyer, amount);
         } else if (outcome == 1) {
             // Full Release to Seller
             order.status = OrderStatus.COMPLETED;
             sellerRegistry.recordDisputeResolved(order.seller, false);
-            (bool payOk, ) = payable(order.seller).call{value: amount}("");
-            require(payOk, "Dispute payout failed");
+            _credit(order.seller, amount);
             emit PaymentReleased(orderId, order.seller, amount);
         } else {
             // Split 50/50
             order.status = OrderStatus.COMPLETED;
             sellerRegistry.recordDisputeResolved(order.seller, false);
             uint256 half = amount / 2;
-            (bool refundOk, ) = payable(order.buyer).call{value: half}("");
-            (bool payOk, ) = payable(order.seller).call{value: amount - half}("");
-            require(refundOk && payOk, "Split transfer failed");
+            _credit(order.buyer, half);
+            _credit(order.seller, amount - half);
             emit PaymentReleased(orderId, order.seller, amount - half);
         }
 

@@ -17,6 +17,7 @@ import { PublicVerifyPage } from "./pages/PublicVerifyPage";
 import { LoginPage } from "./pages/LoginPage";
 import { BlockchainPage } from "./pages/BlockchainPage";
 import { DesignSystemPage } from "./pages/DesignSystemPage";
+import { demoMode } from "./api";
 import { connectMetaMask } from "./web3";
 
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -27,7 +28,7 @@ function AppContent() {
   const [showInitialLoader, setShowInitialLoader] = useState(true);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
-  const activeAddress = user?.address || "0x976EA74026E726554dB657fA54763abd0C3a0aa9";
+  const activeAddress = user?.address ?? (demoMode ? "0x976EA74026E726554dB657fA54763abd0C3a0aa9" : "");
 
   const handleConnectWallet = async () => {
     try {

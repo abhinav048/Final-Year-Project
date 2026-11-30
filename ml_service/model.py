@@ -17,6 +17,7 @@ Matches architecture and preprocessing from research notebook according_to_rsp_(
     4: Spotted
 """
 
+import hashlib
 import io
 import os
 import sys
@@ -55,7 +56,8 @@ class CheckpointMissingError(Exception):
 class SeedViTClassifier:
     def __init__(self, weights_path: Optional[str] = None):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.weights_path = Path(weights_path) if weights_path else DEFAULT_WEIGHTS_PATH
+        configured_weights = weights_path or os.getenv("MODEL_WEIGHTS_PATH")
+        self.weights_path = Path(configured_weights) if configured_weights else DEFAULT_WEIGHTS_PATH
         self.model: Optional[nn.Module] = None
         self.is_loaded = False
         self._init_model_architecture()
@@ -80,7 +82,18 @@ class SeedViTClassifier:
         """Attempts to load trained weights if present at designated path."""
         if self.weights_path.exists() and self.weights_path.is_file():
             try:
-                state_dict = torch.load(self.weights_path, map_location=self.device)
+                expected_hash = os.getenv("ML_CHECKPOINT_SHA256", "").lower()
+                if os.getenv("NODE_ENV") == "production" and not expected_hash:
+                    raise ValueError("ML_CHECKPOINT_SHA256 is required in production")
+                with self.weights_path.open("rb") as checkpoint:
+                    if expected_hash:
+                        digest = hashlib.sha256()
+                        for chunk in iter(lambda: checkpoint.read(1024 * 1024), b""):
+                            digest.update(chunk)
+                        if digest.hexdigest() != expected_hash:
+                            raise ValueError("Checkpoint checksum mismatch")
+                        checkpoint.seek(0)
+                    state_dict = torch.load(checkpoint, map_location=self.device, weights_only=True)
                 self.model.load_state_dict(state_dict)
                 self.model.eval()
                 self.is_loaded = True
@@ -89,7 +102,6 @@ class SeedViTClassifier:
             except Exception as e:
                 print(f"[ML Service] Failed to load checkpoint {self.weights_path}: {e}", file=sys.stderr)
                 self.is_loaded = False
-                return False
                 return False
         else:
             self.is_loaded = False
@@ -129,8 +141,10 @@ class SeedViTClassifier:
 
         # 1. Image validation & RGB conversion
         try:
-            image = Image.open(io.BytesIO(image_bytes))
-            image = image.convert("RGB")
+            with Image.open(io.BytesIO(image_bytes)) as image:
+                if image.width * image.height > 16_000_000:
+                    raise ValueError("Image exceeds pixel limit")
+                image = image.convert("RGB")
         except Exception as e:
             raise ValueError(f"Invalid image format for '{image_id}': {e}")
 

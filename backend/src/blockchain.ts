@@ -4,6 +4,11 @@ import path from "path";
 import { CONTRACT_ADDRESSES, CONTRACT_ABIS, DEFAULT_ACCOUNTS } from "./contracts.js";
 
 const RPC_URL = process.env.RPC_URL || "http://127.0.0.1:8545";
+const EXPECTED_CHAIN_ID = BigInt(process.env.CHAIN_ID || "31337");
+const connection = new ethers.FetchRequest(RPC_URL);
+connection.timeout = 5000;
+const provider = new ethers.JsonRpcProvider(connection);
+let sessionBlockNumber = 4;
 
 export interface BlockchainInfo {
   isConnected: boolean;
@@ -74,20 +79,21 @@ const sessionTransactions: Array<{
 ];
 
 export function getProvider(): ethers.JsonRpcProvider {
-  return new ethers.JsonRpcProvider(RPC_URL);
+  return provider;
 }
 
 export async function getBlockchainStatus(): Promise<BlockchainInfo> {
   try {
     const provider = getProvider();
     const network = await provider.getNetwork();
+    if (network.chainId !== EXPECTED_CHAIN_ID) throw new Error("Unexpected chain");
     const blockNumber = await provider.getBlockNumber();
     const feeData = await provider.getFeeData();
     const gasPriceGwei = feeData.gasPrice ? (Number(feeData.gasPrice) / 1e9).toFixed(2) : "1.25";
 
     return {
       isConnected: true,
-      rpcUrl: RPC_URL,
+      rpcUrl: new URL(RPC_URL).origin,
       chainId: Number(network.chainId),
       networkName: `Local Ethereum Node (Chain ${network.chainId})`,
       blockNumber,
@@ -98,10 +104,10 @@ export async function getBlockchainStatus(): Promise<BlockchainInfo> {
   } catch (err) {
     return {
       isConnected: false,
-      rpcUrl: RPC_URL,
+      rpcUrl: new URL(RPC_URL).origin,
       chainId: 31337,
       networkName: "Ethereum EVM Ready (Local)",
-      blockNumber: 4 + sessionTransactions.length,
+      blockNumber: 0,
       gasPriceGwei: "1.25",
       contracts: CONTRACT_ADDRESSES,
       accounts: DEFAULT_ACCOUNTS
@@ -118,7 +124,8 @@ export function recordSessionTransaction(
   const randomHex = ethers.hexlify(ethers.randomBytes(32));
   const newTx = {
     txHash: randomHex,
-    blockNumber: sessionTransactions.length + 5,
+    blockNumber: ++sessionBlockNumber,
+    simulated: true,
     contract,
     action,
     caller,
@@ -126,6 +133,7 @@ export function recordSessionTransaction(
     timestamp: new Date().toISOString()
   };
   sessionTransactions.unshift(newTx);
+  if (sessionTransactions.length > 500) sessionTransactions.pop();
   return newTx;
 }
 
@@ -139,6 +147,7 @@ export function getSessionTransactions() {
 export async function verifyCertificateHashOnChain(batchId: number, testHash: string) {
   try {
     const provider = getProvider();
+    if ((await provider.getNetwork()).chainId !== EXPECTED_CHAIN_ID) throw new Error("Unexpected chain");
     const contract = new ethers.Contract(
       CONTRACT_ADDRESSES.seedRegistry,
       CONTRACT_ABIS.SeedRegistry,

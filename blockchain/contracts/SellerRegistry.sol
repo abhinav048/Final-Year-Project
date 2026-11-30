@@ -38,6 +38,7 @@ contract SellerRegistry is AccessControl {
     event SellerMetricsUpdated(address indexed seller, uint256 totalOrders, uint256 successfulOrders);
 
     constructor(address defaultAdmin, address initialCertifier) {
+        require(defaultAdmin != address(0) && initialCertifier != address(0), "Missing role address");
         _grantRole(DEFAULT_ADMIN_ROLE, defaultAdmin);
         _grantRole(CERTIFIER_ROLE, initialCertifier);
     }

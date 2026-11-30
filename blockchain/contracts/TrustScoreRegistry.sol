@@ -54,6 +54,7 @@ contract TrustScoreRegistry is AccessControl {
     );
 
     constructor(address defaultAdmin, address initialOracle) {
+        require(defaultAdmin != address(0) && initialOracle != address(0), "Missing role address");
         _grantRole(DEFAULT_ADMIN_ROLE, defaultAdmin);
         _grantRole(ORACLE_ROLE, initialOracle);
     }

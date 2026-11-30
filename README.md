@@ -10,6 +10,8 @@
 > 2. **Dynamic Seller Trust Score Engine** using historical quality scores, verified certifications, delivery rates, transaction completions, farmer ratings, and dispute records.
 > 3. **Non-Custodial Smart Contract Escrow & Immutable On-Chain Audits** locking funds until farmer delivery confirmation.
 
+The web marketplace currently uses simulated SQLite escrow. The Solidity contracts provide the independent ETH escrow workflow. For wallet sign-in, deployment settings, and verification boundaries, see the [architecture specification](docs/SYSTEM_ARCHITECTURE_AND_WORKING.md), [Word document](docs/SeedSure_Architecture_and_Working_Specification.docx), [PDF](docs/SeedSure_Architecture_and_Working_Specification.pdf), and [environment configuration](docs/ENV.md).
+
 ---
 
 ## 🌾 Core System Architecture

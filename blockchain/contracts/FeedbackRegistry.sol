@@ -37,7 +37,7 @@ contract FeedbackRegistry {
         uint256 timestamp;
     }
 
-    IMarketplace public marketplace;
+    IMarketplace public immutable marketplace;
     mapping(uint256 => FeedbackItem) private _feedbacks;
     mapping(uint256 => bool) private _hasFeedback;
 
@@ -50,6 +50,7 @@ contract FeedbackRegistry {
     );
 
     constructor(address _marketplace) {
+        require(_marketplace.code.length != 0, "Missing marketplace contract");
         marketplace = IMarketplace(_marketplace);
     }
 

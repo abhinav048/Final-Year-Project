@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { fetchSeedById, createOrder, fetchSeedQualityReport } from "../api";
 import { SeedBatch, AIQualityReport } from "../types";
 import { TrustBadge } from "../components/TrustBadge";
@@ -58,7 +58,12 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
     }
   }, [id]);
 
+  const navigate = useNavigate();
   const handleBuy = () => {
+    if (!currentAddress) {
+      navigate("/login", { state: { role: "farmer" } });
+      return;
+    }
     if (!seed) return;
     setExecutionModalOpen(true);
   };
@@ -73,7 +78,7 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
         quantityKg: quantity
       });
       setOrderComplete(res);
-      fetchSeedById(seed.id).then(setSeed);
+      void fetchSeedById(seed.id).then(setSeed).catch(console.error);
     } catch (err: any) {
       alert("Order failed: " + err.message);
     } finally {
@@ -393,7 +398,7 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
               <div className="p-4 rounded-2xl bg-[#EEF8F1] border border-[#B8E4C7] text-[#2E9E57] text-center space-y-2">
                 <CheckCircle2 className="w-8 h-8 text-[#2E9E57] mx-auto" />
                 <p className="text-xs font-bold text-[#121714]">
-                  Order Locked in Smart Escrow!
+                  Simulated order placed
                 </p>
                 <p className="text-[11px] text-[#5B665F]">
                   Order ID #{orderComplete.orderId}. Track shipment and scan QR tag in your Farmer Portal.
@@ -462,7 +467,7 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
                   loadingText="Confirm in your wallet…"
                   onClick={handleBuy}
                 >
-                  Deposit ETH & Lock in Escrow
+                  Place simulated order
                 </PillButton>
               </div>
             )}
@@ -490,7 +495,7 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
                   </span>
                 </h3>
                 <p className="text-xs text-[#5B665F]">
-                  Only farmers who confirmed escrow delivery can submit on-chain reviews.
+                  Only buyers who confirmed delivery can submit reviews.
                 </p>
               </div>
             </div>
@@ -509,7 +514,7 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
                         ))}
                       </div>
                       <span className="text-[10px] text-[#5B665F] font-mono">
-                        {rev.buyerAddress.substring(0, 6)}...{rev.buyerAddress.substring(rev.buyerAddress.length - 4)}
+                        Verified buyer
                       </span>
                     </div>
                     <p className="text-xs text-[#121714] leading-relaxed italic">
@@ -553,7 +558,7 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
         <ExecutionStepsModal
           isOpen={executionModalOpen}
           onClose={() => setExecutionModalOpen(false)}
-          title={`Escrow Lock: ${seed.name}`}
+          title={`Simulated order: ${seed.name}`}
           batchNumber={`Lot #${seed.batchNumber}`}
           onExecutionComplete={handleExecutePurchase}
         />

@@ -328,16 +328,36 @@ describe("SeedSure Smart Contract Ecosystem", function () {
       const shippedOrder = await marketplace.getOrder(1);
       expect(shippedOrder.status).to.equal(1); // SHIPPED
 
-      // Farmer confirms delivery -> seller receives payment
-      const sellerBalanceBefore = await ethers.provider.getBalance(seller1.address);
       await marketplace.connect(farmer1).confirmDelivery(1);
-      const sellerBalanceAfter = await ethers.provider.getBalance(seller1.address);
-
-      expect(sellerBalanceAfter - sellerBalanceBefore).to.equal(totalPrice);
-      expect(await ethers.provider.getBalance(marketplace.target)).to.equal(0n);
+      expect(await marketplace.withdrawable(seller1.address)).to.equal(totalPrice);
+      expect(await ethers.provider.getBalance(marketplace.target)).to.equal(totalPrice);
+      await expect(marketplace.connect(seller1).withdraw(farmer1.address))
+        .to.changeEtherBalances([marketplace, farmer1], [-totalPrice, totalPrice]);
+      await expect(marketplace.connect(seller1).withdraw(seller1.address))
+        .to.be.revertedWith("Nothing to withdraw");
 
       const completedOrder = await marketplace.getOrder(1);
       expect(completedOrder.status).to.equal(2); // COMPLETED
+    });
+
+    it("pauses new purchases while preserving settlement of existing orders", async function () {
+      const totalPrice = ethers.parseEther("0.1");
+      await marketplace.connect(farmer1).createOrder(1, 10, { value: totalPrice });
+      await marketplace.connect(admin).setPurchasesPaused(true);
+      await expect(marketplace.connect(farmer1).createOrder(1, 10, { value: totalPrice }))
+        .to.be.revertedWith("Purchases paused");
+      await marketplace.connect(seller1).shipOrder(1, "tracking");
+      await marketplace.connect(farmer1).confirmDelivery(1);
+      expect(await marketplace.withdrawable(seller1.address)).to.equal(totalPrice);
+    });
+
+    it("credits overpayments and dispute splits to the correct recipients", async function () {
+      const totalPrice = ethers.parseEther("0.1");
+      await marketplace.connect(farmer1).createOrder(1, 10, { value: totalPrice + 1n });
+      await marketplace.connect(farmer1).disputeOrder(1, "evidence");
+      await marketplace.connect(disputeResolver).resolveDispute(1, 2);
+      expect(await marketplace.withdrawable(farmer1.address)).to.equal(totalPrice / 2n + 1n);
+      expect(await marketplace.withdrawable(seller1.address)).to.equal(totalPrice / 2n);
     });
 
     it("should block purchase if seller trust score is below threshold", async function () {
@@ -366,12 +386,10 @@ describe("SeedSure Smart Contract Ecosystem", function () {
       const order = await marketplace.getOrder(1);
       expect(order.status).to.equal(3); // DISPUTED
 
-      // Arbiter issues refund
-      const farmerBalBefore = await ethers.provider.getBalance(farmer1.address);
-      await marketplace.connect(disputeResolver).resolveDispute(1, 0); // 0 = REFUND
-      const farmerBalAfter = await ethers.provider.getBalance(farmer1.address);
-
-      expect(farmerBalAfter - farmerBalBefore).to.equal(totalPrice);
+      await marketplace.connect(disputeResolver).resolveDispute(1, 0);
+      expect(await marketplace.withdrawable(farmer1.address)).to.equal(totalPrice);
+      await expect(marketplace.connect(farmer1).withdraw(seller1.address))
+        .to.changeEtherBalances([marketplace, seller1], [-totalPrice, totalPrice]);
       const refundedOrder = await marketplace.getOrder(1);
       expect(refundedOrder.status).to.equal(4); // REFUNDED
     });

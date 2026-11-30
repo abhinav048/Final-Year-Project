@@ -1,3 +1,4 @@
+import { demoMode } from "../api";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchAnalytics } from "../api";
@@ -62,6 +63,10 @@ export const LandingPage: React.FC = () => {
   }, [activeGuideTab]);
 
   const handlePortalQuickAccess = (role: "farmer" | "seller" | "admin", targetUrl: string) => {
+    if (!demoMode) {
+      navigate("/login", { state: { role } });
+      return;
+    }
     login(role);
     navigate(targetUrl);
   };

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { clearWalletSession, demoMode, signInWithWallet } from "../api";
 import { DEMO_ROLES } from "../web3";
 
 export type UserRole = "farmer" | "seller" | "admin";
@@ -102,6 +103,7 @@ export const DEFAULT_PROFILES: Record<UserRole, UserProfile> = {
 interface AuthContextType {
   user: UserProfile | null;
   login: (role: UserRole, customName?: string, customId?: string) => void;
+  walletLogin: (role: UserRole) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -112,6 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // STRICT AUTHENTICATION:
   // Starts with null if not logged in. No automatic fallback to farmer!
   const [user, setUser] = useState<UserProfile | null>(() => {
+    if (!demoMode) return null;
     const saved = localStorage.getItem("seedsure_user");
     if (saved) {
       try {
@@ -127,7 +130,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   useEffect(() => {
-    if (user) {
+    if (demoMode && user) {
       localStorage.setItem("seedsure_user", JSON.stringify(user));
     } else {
       localStorage.removeItem("seedsure_user");
@@ -135,6 +138,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user]);
 
   const login = (role: UserRole, customName?: string, customId?: string) => {
+    if (!demoMode) return;
     const base = DEFAULT_PROFILES[role];
     const newProfile: UserProfile = {
       ...base,
@@ -145,7 +149,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem("seedsure_user", JSON.stringify(newProfile));
   };
 
+  const walletLogin = async (role: UserRole) => {
+    const { address, admin } = await signInWithWallet();
+    if (role === "admin" && !admin) throw new Error("This wallet lacks administrator access.");
+    setUser({ ...DEFAULT_PROFILES[role], name: address, identifier: address, address, tagline: "" });
+  };
+
+  useEffect(() => {
+    if (demoMode) return;
+    const wallet = (window as any).ethereum;
+    const handleAccountChange = () => {
+      clearWalletSession();
+      setUser(null);
+    };
+    wallet?.on?.("accountsChanged", handleAccountChange);
+    return () => wallet?.removeListener?.("accountsChanged", handleAccountChange);
+  }, []);
+
   const logout = () => {
+    clearWalletSession();
     setUser(null);
     localStorage.removeItem("seedsure_user");
   };
@@ -155,6 +177,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         login,
+        walletLogin,
         logout,
         isAuthenticated: !!user
       }}

@@ -37,7 +37,7 @@ export const BlockchainPage: React.FC = () => {
 
   // Interactive Tamper Test State
   const [selectedBatchId, setSelectedBatchId] = useState(1);
-  const [simulateTamper, setSimulateTamper] = useState(false);
+  const [certificateHash, setCertificateHash] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<any>(null);
 
@@ -80,16 +80,16 @@ export const BlockchainPage: React.FC = () => {
     setVerifying(true);
     setVerifyResult(null);
     try {
-      const testHash = simulateTamper
-        ? "0x0000000000000000000000000000000000000000000000000000000000000000"
-        : "0x98f5a432b876543210fedcba9876543210fedcba9876543210fedcba98765432";
+      const testHash = certificateHash.trim();
+      if (!Number.isSafeInteger(selectedBatchId) || selectedBatchId <= 0 ||
+          !/^0x[0-9a-f]{64}$/i.test(testHash)) throw new Error("Enter an on-chain batch ID and a valid SHA-256 digest.");
       const result = await verifyBatchOnChain(selectedBatchId, testHash);
-      setVerifyResult(result);
+      setVerifyResult({ valid: result.isValid, certified: result.isCertified, computedHash: testHash });
     } catch (err: any) {
       setVerifyResult({
         success: false,
         valid: false,
-        tampered: true,
+        tampered: false,
         error: err.message
       });
     } finally {
@@ -179,7 +179,7 @@ export const BlockchainPage: React.FC = () => {
             <div>
               <p className="text-[10px] text-[#5B665F] uppercase font-bold">Current Block</p>
               <p className="font-mono font-extrabold text-lg text-[#121714]">
-                #{networkStatus?.blockNumber || 12}
+                {networkStatus?.isConnected || networkStatus?.connected ? networkStatus.blockNumber : "Unavailable"}
               </p>
             </div>
           </div>
@@ -214,7 +214,7 @@ export const BlockchainPage: React.FC = () => {
             </div>
             <div>
               <p className="text-[10px] text-[#5B665F] uppercase font-bold">Contracts</p>
-              <p className="font-mono font-extrabold text-lg text-[#121714]">5 Verified</p>
+              <p className="font-mono font-extrabold text-lg text-[#121714]">5 configured</p>
             </div>
           </div>
         </div>
@@ -223,7 +223,7 @@ export const BlockchainPage: React.FC = () => {
         <div className="rounded-[24px] bg-white border border-[#E1E6DA] shadow-xs overflow-hidden">
           <div className="px-6 py-4 border-b border-[#F1EFE6]">
             <h2 className="font-extrabold text-base text-[#121714]">
-              Verified Smart Contract Deployments
+              Configured smart contracts
             </h2>
           </div>
 
@@ -257,26 +257,25 @@ export const BlockchainPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Interactive Smart Contract Tamper Testbench */}
+        {/* On-chain certificate verification */}
         <div className="rounded-[24px] bg-white border border-[#E1E6DA] p-6 sm:p-8 shadow-xs space-y-4">
           <h2 className="font-extrabold text-xl text-[#121714]">
-            Interactive Smart Contract Tamper Testbench
+            On-chain certificate verification
           </h2>
           <p className="text-xs text-[#5B665F]">
-            Simulate an unauthorized change to an official seed laboratory document to observe real-time cryptographic hash rejection by SeedRegistry.sol.
+            Compare a certificate digest with the digest registered for a batch.
           </p>
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
-            <label className="flex items-center gap-2 text-xs font-bold text-[#121714] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={simulateTamper}
-                onChange={(e) => setSimulateTamper(e.target.checked)}
-                className="rounded accent-[#D8503F] cursor-pointer"
-              />
-              <span className={simulateTamper ? "text-[#D8503F]" : ""}>
-                Simulate Counterfeit Modification (Altered Certificate)
-              </span>
+            <label className="text-xs font-bold">
+              On-chain batch ID
+              <input type="number" min={1} value={selectedBatchId} className="block rounded border p-2"
+                onChange={event => setSelectedBatchId(Number(event.target.value))} />
+            </label>
+            <label className="text-xs font-bold flex-1">
+              Certificate SHA-256 digest
+              <input value={certificateHash} maxLength={66} className="block w-full rounded border p-2 font-mono"
+                onChange={event => setCertificateHash(event.target.value)} />
             </label>
 
             <PillButton
@@ -310,10 +309,10 @@ export const BlockchainPage: React.FC = () => {
             }`}>
               <div className="flex items-center gap-2 font-bold text-sm">
                 {verifyResult.valid ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
-                <span>{verifyResult.valid ? "GENUINE: Fingerprint Matches On-Chain Registry" : "TAMPER DETECTED: Hash Mismatch Flagged!"}</span>
+                <span>{verifyResult.error || (verifyResult.valid ? (verifyResult.certified ? "Digest matches a certified batch" : "Digest matches an uncertified batch") : "Hash mismatch")}</span>
               </div>
               <p className="text-[11px] text-[#5B665F]">
-                Computed SHA-256 Hash: <code className="font-mono text-[#121714]">{verifyResult.computedHash || "0x98f...2a1"}</code>
+                Computed SHA-256 Hash: <code className="font-mono text-[#121714]">{verifyResult.computedHash || "Unavailable"}</code>
               </p>
             </div>
           )}

@@ -1,29 +1,52 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import path from "path";
-import dotenv from "dotenv";
 import { initDatabase } from "./db.js";
 import { router } from "./routes.js";
 
-dotenv.config();
-
 const app = express();
-const PORT = process.env.PORT || 5001;
+const PORT = Number(process.env.PORT || 5001);
 
 // Initialize Database & Seeds
 initDatabase();
 
-// Middlewares
+app.disable("x-powered-by");
 app.use(cors({
-  origin: ["http://localhost:5173", "http://localhost:3000", "*"],
-  credentials: true
+  origin: (process.env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173").split(",").map(value => value.trim())
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use((_req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Referrer-Policy", "no-referrer");
+  next();
+});
 
-// Static uploads serving (IPFS gateway fallback)
-const uploadsDir = path.resolve(process.cwd(), "uploads");
-app.use("/uploads", express.static(uploadsDir));
+const attempts = new Map<string, number>();
+let windowStarted = Date.now();
+app.use("/api", (req, res, next) => {
+  if (Date.now() - windowStarted >= 60_000) {
+    attempts.clear();
+    windowStarted = Date.now();
+  }
+  const key = req.ip ?? "unknown";
+  const count = attempts.get(key) ?? 0;
+  if (count >= 180 || (!attempts.has(key) && attempts.size >= 10_000)) {
+    res.set("Retry-After", "60").sendStatus(429);
+    return;
+  }
+  attempts.set(key, count + 1);
+  next();
+});
+app.use(express.json({ limit: "128kb" }));
+
+const uploadsDir = path.resolve(process.env.UPLOADS_PATH || "uploads");
+app.use("/uploads", express.static(uploadsDir, {
+  index: false,
+  setHeaders: res => {
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    res.setHeader("Content-Type", "application/octet-stream");
+  }
+}));
 
 // Health check
 app.get("/health", (_req, res) => {
@@ -40,14 +63,18 @@ app.use("/api", router);
 // Global Error Handler
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error("SeedSure Server Error:", err);
-  res.status(500).json({
+  const status = err.code?.startsWith("LIMIT_") ? 413 : err.status === 400 || err.status === 413 ? err.status : 500;
+  res.status(status).json({
     success: false,
-    error: err.message || "Internal server error"
+    error: status === 413 ? "Request exceeds size limits" : status === 400 ? "Invalid request" : "Internal server error"
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`\n🌾 SeedSure Backend running at: http://localhost:${PORT}`);
-  console.log(`📡 API Endpoints available at: http://localhost:${PORT}/api`);
-  console.log(`🌱 Static IPFS/Upload Gateway: http://localhost:${PORT}/uploads\n`);
+const server = app.listen(PORT, process.env.HOST || "127.0.0.1", () => {
+  console.log(`\n🌾 SeedSure Backend running at: http://localhost:${(server.address() as { port: number }).port}`);
+  console.log(`📡 API Endpoints available at: http://localhost:${(server.address() as { port: number }).port}/api`);
+  console.log(`🌱 Static IPFS/Upload Gateway: http://localhost:${(server.address() as { port: number }).port}/uploads\n`);
 });
+
+server.requestTimeout = 90_000;
+server.headersTimeout = 15_000;

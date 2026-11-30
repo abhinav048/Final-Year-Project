@@ -87,6 +87,7 @@ contract SeedRegistry is AccessControl {
     );
 
     constructor(address defaultAdmin, address initialCertifier) {
+        require(defaultAdmin != address(0) && initialCertifier != address(0), "Missing role address");
         _grantRole(DEFAULT_ADMIN_ROLE, defaultAdmin);
         _grantRole(CERTIFIER_ROLE, initialCertifier);
         _grantRole(ORACLE_ROLE, defaultAdmin);

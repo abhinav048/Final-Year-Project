@@ -6,12 +6,10 @@ Serves the Vision Transformer (ViT-B/16) soybean defect classification model.
 import datetime
 import hashlib
 import json
-import os
-from pathlib import Path
+from collections import OrderedDict
 from typing import Dict, List, Optional, Any
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, status
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -33,19 +31,7 @@ app = FastAPI(
     description="Vision Transformer (ViT-B/16) Inference Service for Agricultural Seed Quality Assessment",
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-REPORTS_DIR = Path(__file__).resolve().parent / "reports"
-REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-
-# In-memory cache for recent batch reports
-_cached_reports: Dict[str, Dict[str, Any]] = {}
+_cached_reports: OrderedDict[tuple[str, str], Dict[str, Any]] = OrderedDict()
 
 
 @app.get("/api/ml/seed/health")
@@ -81,11 +67,14 @@ async def analyze_seeds(
         )
 
     # 2. Image volume validation
-    if not images or len(images) == 0:
+    if not 1 <= len(images) <= 25:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="At least one seed photograph is required for quality assessment."
+            detail="Submit between 1 and 25 seed photographs."
         )
+
+    if len(batchId) > 128 or len(sellerAddress or "") > 64 or len(variety or "") > 128:
+        raise HTTPException(status_code=400, detail="Assessment fields exceed their limits.")
 
     # 3. Checkpoint availability validation (§3: Do not generate fake predictions)
     classifier = get_classifier()
@@ -113,13 +102,13 @@ async def analyze_seeds(
     seen_hashes = set()
 
     for idx, img_file in enumerate(images):
-        content = await img_file.read()
+        content = await img_file.read(5 * 1024 * 1024 + 1)
         
-        # Check size (max 10MB)
-        if len(content) > 10 * 1024 * 1024:
+        # Check size (max 5 MB)
+        if len(content) > 5 * 1024 * 1024:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Image '{img_file.filename}' exceeds 10MB limit."
+                detail=f"Image '{img_file.filename}' exceeds 5 MB limit."
             )
 
         # Duplicate detection using SHA-256
@@ -176,11 +165,11 @@ async def analyze_seeds(
     report_data["reportCID"] = report_cid
     report_data["reportHash"] = report_hash
 
-    # Save to file and memory cache
-    _cached_reports[str(batchId)] = report_data
-    report_file = REPORTS_DIR / f"report_{batchId}.json"
-    with open(report_file, "w", encoding="utf-8") as f:
-        json.dump(report_data, f, indent=2)
+    cache_key = (sellerAddress or "", batchId)
+    _cached_reports[cache_key] = report_data
+    _cached_reports.move_to_end(cache_key)
+    if len(_cached_reports) > 32:
+        _cached_reports.popitem(last=False)
 
     return {
         "success": True,
@@ -189,17 +178,11 @@ async def analyze_seeds(
 
 
 @app.get("/api/ml/seed/result/{batch_id}")
-async def get_batch_result(batch_id: str):
-    """Retrieves previously generated quality report for a given batch ID."""
-    if batch_id in _cached_reports:
-        return {"success": True, "data": _cached_reports[batch_id]}
-
-    report_file = REPORTS_DIR / f"report_{batch_id}.json"
-    if report_file.exists():
-        with open(report_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            _cached_reports[batch_id] = data
-            return {"success": True, "data": data}
+async def get_batch_result(batch_id: str, seller_address: str = "0x0"):
+    """Retrieve a recent report from the internal inference service."""
+    data = _cached_reports.get((seller_address, batch_id))
+    if data:
+        return {"success": True, "data": data}
 
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,

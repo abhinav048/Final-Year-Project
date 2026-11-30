@@ -4,7 +4,7 @@ import fs from "fs";
 import { computeSha256 } from "./contracts.js";
 import { calculateTrustScore, SellerFeatures } from "./mlScorer.js";
 
-const DB_FILE = path.resolve(process.cwd(), "seedsure.db");
+const DB_FILE = process.env.DB_PATH === ":memory:" ? ":memory:" : path.resolve(process.env.DB_PATH || "seedsure.db");
 export const db = new Database(DB_FILE);
 
 // Enable WAL mode & memory optimizations for high performance
@@ -13,6 +13,7 @@ db.pragma("synchronous = NORMAL");
 db.pragma("temp_store = MEMORY");
 db.pragma("cache_size = -64000"); // 64MB cache
 db.pragma("foreign_keys = ON");
+db.pragma("busy_timeout = 5000");
 
 // Initialize Schema
 export function initDatabase() {
@@ -167,9 +168,11 @@ export function initDatabase() {
 
   // Run schema migrations for enhanced ML seed quality & trust score fields
   const safeAddColumn = (table: string, columnDef: string) => {
-    try {
+    const columnName = columnDef.split(" ", 1)[0];
+    const columns = db.pragma(`table_info(${table})`) as { name: string }[];
+    if (!columns.some(column => column.name === columnName)) {
       db.exec(`ALTER TABLE ${table} ADD COLUMN ${columnDef}`);
-    } catch {}
+    }
   };
 
   safeAddColumn("seeds", "aiVisualQualityScore REAL DEFAULT NULL");
@@ -182,19 +185,22 @@ export function initDatabase() {
   safeAddColumn("seeds", "imagesJson TEXT DEFAULT '[]'");
   safeAddColumn("seeds", "aiClassDistributionJson TEXT DEFAULT NULL");
 
-  safeAddColumn("sellers", "avgAiQualityScore REAL DEFAULT 85.0");
+  safeAddColumn("sellers", "avgAiQualityScore REAL DEFAULT NULL");
   safeAddColumn("sellers", "trustCategory TEXT DEFAULT 'Moderate'");
   safeAddColumn("sellers", "confidenceLevel TEXT DEFAULT 'Moderate'");
   safeAddColumn("sellers", "dataCoveragePercent INTEGER DEFAULT 75");
   safeAddColumn("sellers", "isNewSeller INTEGER DEFAULT 0");
+
+  safeAddColumn("orders", "requestId TEXT");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_request ON orders(lower(buyerAddress), requestId) WHERE requestId IS NOT NULL");
 
   safeAddColumn("trust_score_history", "previousScore INTEGER DEFAULT 50");
   safeAddColumn("trust_score_history", "reason TEXT DEFAULT 'Dynamic Score Recalculation'");
 
   // Seed sample data if empty
   const countRow = db.prepare("SELECT count(*) as count FROM sellers").get() as { count: number };
-  if (countRow.count === 0) {
-    seedInitialData();
+  if (countRow.count === 0 && process.env.SEED_DEMO_DATA === "true") {
+    db.transaction(seedInitialData)();
   }
 }
 

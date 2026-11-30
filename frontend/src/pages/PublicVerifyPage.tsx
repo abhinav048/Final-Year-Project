@@ -52,7 +52,7 @@ export const PublicVerifyPage: React.FC = () => {
       <div className="max-w-md mx-auto my-12 p-8 text-center bg-white rounded-[28px] border border-[#E1E6DA] shadow-sheet">
         <div className="w-10 h-10 border-3 border-[#6AB547] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
         <p className="text-xs text-[#5B665F] font-bold uppercase tracking-wider">
-          Querying SeedSure Blockchain Ledger...
+          Loading the SeedSure batch record...
         </p>
       </div>
     );
@@ -103,16 +103,16 @@ export const PublicVerifyPage: React.FC = () => {
           </div>
 
           <span className="text-[10px] font-extrabold uppercase tracking-widest block">
-            Official Seed Quality Verification Result
+            SeedSure certification record
           </span>
 
           <h1 className="font-extrabold text-2xl sm:text-3xl tracking-tight text-[#121714]">
-            {isCertified ? "GENUINE CERTIFIED SEED" : "VERIFICATION PENDING"}
+            {isCertified ? "CERTIFIED IN SEEDSURE" : seed.certificationStatus.toUpperCase()}
           </h1>
           <p className="text-xs text-[#5B665F] max-w-xs mx-auto leading-relaxed">
             {isCertified
-              ? "Cryptographically validated on immutable SeedRegistry smart contract."
-              : "This lot is registered but certification is not yet finalized."}
+              ? "The SeedSure database records this lot as certified."
+              : "See the current certification status recorded for this lot."}
           </p>
         </div>
 

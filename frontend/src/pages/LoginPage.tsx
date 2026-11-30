@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth, UserRole, DEMO_CREDENTIALS } from "../context/AuthContext";
+import { demoMode } from "../api";
 import { useLanguage } from "../context/LanguageContext";
 import { PillButton } from "../components/PillButton";
 import { TagPill } from "../components/TagPill";
@@ -22,7 +23,7 @@ import {
 } from "lucide-react";
 
 export const LoginPage: React.FC = () => {
-  const { user, login } = useAuth();
+  const { user, login, walletLogin } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,7 +32,7 @@ export const LoginPage: React.FC = () => {
     ? `You must sign in with authorized credentials to access ${location.state.from}.`
     : null;
 
-  const [activeTab, setActiveTab] = useState<UserRole>("farmer");
+  const [activeTab, setActiveTab] = useState<UserRole>(location.state?.role || "farmer");
   const [identifierInput, setIdentifierInput] = useState(DEMO_CREDENTIALS[0].identifier);
   const [passwordInput, setPasswordInput] = useState(DEMO_CREDENTIALS[0].password);
   const [nameInput, setNameInput] = useState(DEMO_CREDENTIALS[0].name);
@@ -90,6 +91,41 @@ export const LoginPage: React.FC = () => {
     else if (role === "seller") navigate("/seller");
     else navigate("/admin");
   };
+
+  const [signingIn, setSigningIn] = useState(false);
+  if (!demoMode) {
+    const submit = async (event: React.FormEvent) => {
+      event.preventDefault();
+      setSigningIn(true);
+      setErrorMessage(null);
+      try {
+        await walletLogin(activeTab);
+        navigate(`/${activeTab}`);
+      } catch (error) {
+        setErrorMessage(error instanceof Error ? error.message : "Wallet sign-in failed.");
+      } finally {
+        setSigningIn(false);
+      }
+    };
+    return (
+      <form onSubmit={submit} className="sheet-surface max-w-md mx-auto my-12 p-8 space-y-4">
+        <h1 className="text-2xl font-bold">Sign in to SeedSure</h1>
+        <label className="block">
+          Portal
+          <select className="block w-full border rounded p-2" value={activeTab}
+            onChange={event => setActiveTab(event.target.value as UserRole)}>
+            <option value="farmer">Farmer</option>
+            <option value="seller">Seller</option>
+            <option value="admin">Administrator</option>
+          </select>
+        </label>
+        {errorMessage && <p role="alert" className="text-red-700">{errorMessage}</p>}
+        <button className="rounded bg-[#2E9E57] px-4 py-2 text-white" disabled={signingIn}>
+          {signingIn ? "Waiting for wallet?" : "Sign in with wallet"}
+        </button>
+      </form>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">

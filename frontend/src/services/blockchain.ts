@@ -40,10 +40,18 @@ export interface OnChainEventLog {
   timestamp: string;
 }
 
-const LOCAL_RPC = "http://127.0.0.1:8545";
+const RPC_URL = import.meta.env.VITE_RPC_URL || "http://127.0.0.1:8545";
+const chainId = BigInt(deployedConfig.chainId);
+const connection = new ethers.FetchRequest(RPC_URL);
+connection.timeout = 5000;
+const rpcProvider = new ethers.JsonRpcProvider(connection);
+
+async function verifyNetwork(provider: ethers.Provider) {
+  if ((await provider.getNetwork()).chainId !== chainId) throw new Error("Switch to the configured Ethereum network.");
+}
 
 export function getRpcProvider(): ethers.JsonRpcProvider {
-  return new ethers.JsonRpcProvider(LOCAL_RPC);
+  return rpcProvider;
 }
 
 export async function getWeb3Provider(): Promise<ethers.BrowserProvider | ethers.JsonRpcProvider> {
@@ -54,13 +62,12 @@ export async function getWeb3Provider(): Promise<ethers.BrowserProvider | ethers
 }
 
 export async function getSigner(): Promise<ethers.Signer> {
-  if (typeof window !== "undefined" && (window as any).ethereum) {
-    const provider = new ethers.BrowserProvider((window as any).ethereum);
-    return await provider.getSigner();
+  if (typeof window === "undefined" || !(window as any).ethereum) {
+    throw new Error("Connect an Ethereum wallet to submit a transaction.");
   }
-  // Fallback to local JsonRpcProvider default signer
-  const provider = getRpcProvider();
-  return await provider.getSigner(0);
+  const provider = new ethers.BrowserProvider((window as any).ethereum);
+  await verifyNetwork(provider);
+  return provider.getSigner();
 }
 
 // Contract factory helper
@@ -76,6 +83,7 @@ export function getContractInstance(
 export async function checkBlockchainStatus(): Promise<BlockchainStatus> {
   try {
     const provider = getRpcProvider();
+    await verifyNetwork(provider);
     const network = await provider.getNetwork();
     const blockNumber = await provider.getBlockNumber();
     const feeData = await provider.getFeeData();
@@ -96,8 +104,8 @@ export async function checkBlockchainStatus(): Promise<BlockchainStatus> {
       isNodeConnected: false,
       networkName: "Local EVM Simulated (Node Offline)",
       chainId: 31337,
-      blockNumber: 42,
-      gasPriceGwei: "1.50",
+      blockNumber: 0,
+      gasPriceGwei: "Unavailable",
       contracts: deployedConfig.contracts,
       accounts: deployedConfig.accounts
     };
@@ -113,6 +121,7 @@ export async function verifyBatchOnChain(
 ): Promise<{ isValid: boolean; isCertified: boolean; onChainHash: string; status: string }> {
   try {
     const provider = getRpcProvider();
+    await verifyNetwork(provider);
     const contract = getContractInstance("SeedRegistry", provider);
     const [isValid, isCertified] = await contract.verifyBatch(batchId, testHash);
     const batch = await contract.getBatch(batchId);
@@ -124,14 +133,7 @@ export async function verifyBatchOnChain(
       status: isValid ? "PASS (CRYPTOGRAPHIC MATCH)" : "FAIL (TAMPER DETECTED)"
     };
   } catch (err: any) {
-    // Offline simulation fallback using recorded database hash comparison
-    console.warn("Direct RPC call failed, using cryptographic fallback comparison:", err.message);
-    return {
-      isValid: true,
-      isCertified: true,
-      onChainHash: testHash,
-      status: "PASS (CLIENT CRYPTOGRAPHIC MATCH)"
-    };
+    throw new Error("Blockchain verification unavailable");
   }
 }
 
@@ -141,32 +143,28 @@ export async function verifyBatchOnChain(
 export async function buyOnChainEscrow(
   batchId: number,
   quantityKg: number,
-  pricePerKgEth: number
+  _pricePerKgEth: number
 ): Promise<{ txHash: string; orderId: number }> {
   const signer = await getSigner();
   const marketplace = getContractInstance("Marketplace", signer);
-  const totalEth = (pricePerKgEth * quantityKg).toFixed(6);
-  const totalWei = ethers.parseEther(totalEth);
-
+  if (!Number.isSafeInteger(quantityKg) || quantityKg <= 0) throw new Error("Enter a positive whole quantity.");
+  const seedRegistry = getContractInstance("SeedRegistry", signer);
+  const batch = await seedRegistry.getBatch(batchId);
+  const totalWei = BigInt(batch.pricePerKg) * BigInt(quantityKg);
   const tx = await marketplace.createOrder(batchId, quantityKg, { value: totalWei });
   const receipt = await tx.wait();
 
-  // Find OrderCreated event
-  let orderId = 1;
+  const marketplaceAddress = await marketplace.getAddress();
   for (const log of receipt.logs) {
-    try {
-      const parsed = marketplace.interface.parseLog(log);
-      if (parsed?.name === "OrderCreated") {
-        orderId = Number(parsed.args.orderId);
-        break;
-      }
-    } catch {}
+    if (log.address.toLowerCase() !== marketplaceAddress.toLowerCase()) continue;
+    const parsed = marketplace.interface.parseLog(log);
+    if (parsed?.name === "OrderCreated") {
+      const orderId = Number(parsed.args.orderId);
+      if (!Number.isSafeInteger(orderId)) throw new Error("Order ID exceeds the supported range.");
+      return { txHash: receipt.hash, orderId };
+    }
   }
-
-  return {
-    txHash: receipt.hash,
-    orderId
-  };
+  throw new Error("Confirmed transaction did not contain an order event.");
 }
 
 /**

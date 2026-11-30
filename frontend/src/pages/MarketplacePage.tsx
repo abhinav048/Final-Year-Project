@@ -30,6 +30,7 @@ interface MarketplacePageProps {
 
 export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress }) => {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const [seeds, setSeeds] = useState<SeedBatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -78,7 +79,11 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
   }, [search, selectedCategory, minTrust, certifiedOnly, sortBy]);
 
   const handleOpenBuy = (seed: SeedBatch) => {
-    const sellerScore = seed.sellerTrustScore || 50;
+    if (!currentAddress) {
+      navigate("/login", { state: { role: "farmer" } });
+      return;
+    }
+    const sellerScore = seed.sellerTrustScore ?? 50;
     if (sellerScore < 40) {
       setSelectedSeedForBuy(seed);
       setGateBlocked(true);
@@ -215,7 +220,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {seeds.map((seed) => {
-              const isHighRisk = (seed.sellerTrustScore || 50) < 40;
+              const isHighRisk = (seed.sellerTrustScore ?? 50) < 40;
               const ethPrice = Number(seed.pricePerKg);
               const inrPrice = Math.round(ethPrice * 280000);
 
@@ -270,7 +275,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
                         </p>
                       </div>
                       <TrustBadge
-                        score={seed.sellerTrustScore || 50}
+                        score={seed.sellerTrustScore ?? 50}
                         riskCategory={seed.sellerRiskCategory}
                         size="sm"
                       />
@@ -390,15 +395,15 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
                   <Check className="w-8 h-8 stroke-[3]" />
                 </div>
                 <h3 className="text-xl font-black text-[#121714]">
-                  Escrow Payment Locked Successfully!
+                  Simulated order placed
                 </h3>
                 <p className="text-xs text-[#5B665F] leading-relaxed">
-                  Your funds are now held safely in the smart escrow contract. The breeder has received notice to dispatch your seed package with its unique QR tag.
+                  The order was recorded in the SeedSure simulation. No funds were transferred.
                 </p>
                 <div className="p-3 rounded-xl bg-white border border-[#E1E6DA] text-xs font-mono text-left space-y-1">
-                  <p><span className="text-[#5B665F]">Order ID:</span> #{buySuccess.order?.id || "ORD-1"}</p>
+                  <p><span className="text-[#5B665F]">Order ID:</span> #{buySuccess.orderId ?? buySuccess.order?.id}</p>
                   <p><span className="text-[#5B665F]">Quantity:</span> {buyQuantity} kg</p>
-                  <p><span className="text-[#5B665F]">Escrow Locked:</span> {buySuccess.order?.totalEth} ETH</p>
+                  <p><span className="text-[#5B665F]">Simulated amount:</span> {buySuccess.totalPriceEth ?? buySuccess.order?.totalEth} ETH</p>
                 </div>
                 <div className="pt-2 flex justify-center gap-2">
                   <Link to="/farmer">
@@ -478,7 +483,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
                     isLoading={buyLoading}
                     onClick={handleConfirmBuy}
                   >
-                    {t("buyEscrowBtn", "Confirm & Lock Escrow")}
+                    {t("buyEscrowBtn", "Place simulated order")}
                   </PillButton>
                 </div>
               </div>

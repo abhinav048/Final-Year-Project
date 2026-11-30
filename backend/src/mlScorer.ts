@@ -3,6 +3,7 @@ import { computeSha256 } from "./contracts.js";
 export interface SellerFeatures {
   sellerAddress: string;
   totalOrders: number;
+  settledOrders?: number;
   successfulOrders: number;
   failedOrders: number;
   deliveredOrders: number;
@@ -67,7 +68,7 @@ export interface TrustScoreResult {
  * - Generates actionable recommendations based on actual weak parameters.
  */
 export function calculateTrustScore(features: SellerFeatures): TrustScoreResult {
-  const modelVersion = "SeedSure-Trust-v2.0";
+  const modelVersion = "SeedSure-Trust-v2.1";
 
   // Check if seller qualifies as "New Seller – Insufficient Data"
   const totalEvidence = features.totalOrders + features.totalBatchesCount + features.ratingCount;
@@ -77,7 +78,7 @@ export function calculateTrustScore(features: SellerFeatures): TrustScoreResult 
   // Measures average AI Visual Seed Quality Score across batches
   let qualityScore = 70.0; // neutral default baseline
   let hasQualityData = false;
-  if (features.avgAiQualityScore !== undefined && features.avgAiQualityScore > 0) {
+  if (features.avgAiQualityScore !== undefined && Number.isFinite(features.avgAiQualityScore) && (features.aiAssessedBatchesCount ?? 0) > 0) {
     qualityScore = Math.min(100, Math.max(0, features.avgAiQualityScore));
     hasQualityData = true;
   } else if (features.totalBatchesCount > 0) {
@@ -97,13 +98,15 @@ export function calculateTrustScore(features: SellerFeatures): TrustScoreResult 
   certScore = Math.min(100, Math.max(0, certScore));
   const certContribution = Math.round(certScore * 0.20);
 
+  const settledOrders = features.settledOrders ?? features.totalOrders;
+
   // 3. Successful Delivery Rate (Weight: 20%)
   // Ratio of on-time deliveries penalized by delayed orders
   let deliveryScore = 80.0;
   let hasDeliveryData = false;
-  if (features.totalOrders > 0) {
+  if (settledOrders > 0) {
     hasDeliveryData = true;
-    const deliveryRatio = (features.deliveredOrders - features.delayedOrders * 0.5) / features.totalOrders;
+    const deliveryRatio = (features.deliveredOrders - features.delayedOrders * 0.5) / settledOrders;
     deliveryScore = Math.min(100, Math.max(0, Math.max(0, deliveryRatio) * 100));
   }
   const deliveryContribution = Math.round(deliveryScore * 0.20);
@@ -112,9 +115,9 @@ export function calculateTrustScore(features: SellerFeatures): TrustScoreResult 
   // Ratio of successful orders out of total orders
   let transactionScore = 85.0;
   let hasTxData = false;
-  if (features.totalOrders > 0) {
+  if (settledOrders > 0) {
     hasTxData = true;
-    const successRatio = features.successfulOrders / features.totalOrders;
+    const successRatio = features.successfulOrders / settledOrders;
     transactionScore = Math.min(100, Math.max(0, successRatio * 100));
   }
   const transactionContribution = Math.round(transactionScore * 0.15);
@@ -195,19 +198,11 @@ export function calculateTrustScore(features: SellerFeatures): TrustScoreResult 
   const confidence = Math.min(0.99, parseFloat((0.35 + Math.min(0.64, totalEvidence * 0.05)).toFixed(2)));
 
   // Canonical features JSON for tamper-proof on-chain hashing
-  const canonicalJson = JSON.stringify({
-    seller: features.sellerAddress.toLowerCase(),
-    orders: features.totalOrders,
-    success: features.successfulOrders,
-    delivered: features.deliveredOrders,
-    disputesLost: features.disputesLost,
-    certBatches: features.certifiedBatchesCount,
-    totalBatches: features.totalBatchesCount,
-    avgQuality: Math.round(qualityScore),
-    rating: parseFloat(features.avgFarmerRating.toFixed(2)),
-    score: trustScore,
-    model: modelVersion
-  });
+  const canonicalFeatures = Object.fromEntries(
+    Object.entries({ ...features, sellerAddress: features.sellerAddress.toLowerCase() })
+      .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+  );
+  const canonicalJson = JSON.stringify({ model: modelVersion, features: canonicalFeatures, score: trustScore });
   const featuresHash = computeSha256(canonicalJson);
 
   // Actionable recommendations based on actual weak parameters (§8)
@@ -258,7 +253,7 @@ export function calculateTrustScore(features: SellerFeatures): TrustScoreResult 
       factor: "Successful Delivery Rate",
       weightPercent: 20,
       scoreContribution: deliveryContribution,
-      rawMetric: `${features.deliveredOrders} delivered (${features.delayedOrders} delayed of ${features.totalOrders} orders)`,
+      rawMetric: `${features.deliveredOrders} delivered (${features.delayedOrders} delayed of ${settledOrders} settled orders)`,
       impact: deliveryScore >= 80 ? "positive" : deliveryScore >= 50 ? "neutral" : "negative",
       explanation: "Timely delivery performance ensures farmers receive seed bags prior to planting deadlines."
     },
@@ -266,7 +261,7 @@ export function calculateTrustScore(features: SellerFeatures): TrustScoreResult 
       factor: "Transaction Performance",
       weightPercent: 15,
       scoreContribution: transactionContribution,
-      rawMetric: `${features.successfulOrders} successful / ${features.totalOrders} total orders`,
+      rawMetric: `${features.successfulOrders} successful / ${settledOrders} settled orders`,
       impact: transactionScore >= 85 ? "positive" : "negative",
       explanation: "Order completion reliability without seller-side cancellation, supply shortage, or default."
     },

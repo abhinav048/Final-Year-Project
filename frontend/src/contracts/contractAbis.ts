@@ -32,6 +32,12 @@ export const CONTRACT_ABIS = {
     "event TrustScoreUpdated(address indexed seller, uint8 score, string riskCategory, string modelVersion, bytes32 featuresHash)"
   ],
   Marketplace: [
+    "function withdrawable(address beneficiary) external view returns (uint256)",
+    "function withdraw(address recipient) external",
+    "function purchasesPaused() external view returns (bool)",
+    "function setPurchasesPaused(bool paused) external",
+    "event EscrowCredited(address indexed beneficiary, uint256 amount)",
+    "event EscrowWithdrawn(address indexed beneficiary, address indexed recipient, uint256 amount)",
     "function createOrder(uint256 batchId, uint256 quantity) external payable returns (uint256 orderId)",
     "function shipOrder(uint256 orderId, string trackingCID) external",
     "function confirmDelivery(uint256 orderId) external",

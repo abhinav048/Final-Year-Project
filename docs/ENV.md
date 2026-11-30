@@ -1,57 +1,33 @@
-# Environment Variables Specification (§15.3)
+# SeedSure environment
 
-This document details every environment variable used across the SeedSure frontend, backend, smart contract deployment, and ML services.
+## Frontend
 
----
+Set `VITE_API_BASE` to the backend API URL, including `/api`. The development default is `http://localhost:5001/api`. Set `VITE_DEMO_MODE=true` for the browser-only demonstration with sample accounts. Connected mode uses wallet signatures and surfaces API errors.
 
-## 1. Frontend (`frontend/.env`)
+Set `VITE_RPC_URL` to the read-only RPC endpoint for the chain in the frontend deployment manifest. Vite exposes this URL to users. Keep private RPC credentials on the server.
 
-| Variable | Scope | Set In | Purpose | Fallback / If Missing |
-| :--- | :--- | :--- | :--- | :--- |
-| `VITE_API_URL` | Frontend | Local / Vercel | Base URL for Node.js backend REST API | Defaults to `http://localhost:5001` |
-| `VITE_SEPOLIA_RPC` | Frontend | Local / Vercel | Read-only RPC provider for Sepolia contract queries | Falls back to public `https://rpc.sepolia.org` |
-| `VITE_EXPLORER_URL`| Frontend | Local / Vercel | Block explorer base URL | Defaults to `https://sepolia.etherscan.io` |
-| `VITE_DEMO_INR_RATE`| Frontend | Local / Vercel | Simulated Indian Rupee conversion rate per ETH | Defaults to `280000` |
+## Backend
 
----
+| Variable | Purpose |
+| --- | --- |
+| `HOST`, `PORT` | Bind address and port. Defaults are `127.0.0.1` and `5001`. |
+| `AUTH_AUDIENCE` | Public backend origin included in wallet sign-in messages. |
+| `ADMIN_WALLETS` | Comma-separated API administrator addresses. An empty list grants no administrator rights. |
+| `CORS_ORIGINS` | Comma-separated browser origins permitted to call the API. |
+| `DB_PATH`, `UPLOADS_PATH` | SQLite file and upload directory. Use dedicated persistent storage with appropriate permissions. |
+| `SEED_DEMO_DATA` | Set to `true` to populate an empty database with demo records. |
+| `SIMULATED_ESCROW` | Enables the SQLite order simulation. Defaults to disabled when `NODE_ENV=production`. |
+| `RPC_URL`, `CHAIN_ID`, `SEED_REGISTRY_ADDRESS` | Server-side verification RPC, expected chain ID, and deployed registry. Set all three for a nonlocal chain. |
+| `ML_SERVICE_URL` | Internal FastAPI URL. Defaults to `http://127.0.0.1:8000`. |
 
-## 2. Backend (`backend/.env`)
+Run the public API behind HTTPS. Wallet sessions and rate limits are per API process. Use shared session and rate-limit stores before operating multiple instances. Keep the inference service on a private network and persist reports through the API.
 
-| Variable | Scope | Set In | Purpose | Failure Mode If Missing |
-| :--- | :--- | :--- | :--- | :--- |
-| `PORT` | Backend | Local / Render | HTTP port for Express server | Defaults to `5001` |
-| `NODE_ENV` | Backend | Local / Render | Node runtime environment | Defaults to `development` |
-| `DATABASE_URL` | Backend | Render / Supabase | Postgres connection URI in production | In local dev, falls back to SQLite |
-| `RPC_URL` | Backend | Local / Render | Ethereum RPC provider connection | Backend cannot query block state or index events |
-| `ORACLE_PRIVATE_KEY`| Backend | Render Secrets | Private key with `ORACLE_ROLE` for updating trust scores | Trust score updates will fail on-chain |
-| `PINATA_JWT` | Backend | Render Secrets | Pinata API token for IPFS certificate pin requests | Falls back to simulated local IPFS CID generation |
-| `PINATA_GATEWAY` | Backend | Render Secrets | Public or dedicated IPFS gateway domain | Defaults to `https://gateway.pinata.cloud/ipfs/` |
-| `CORS_ORIGIN` | Backend | Local / Render | Allowed frontend origins (comma-separated) | Defaults to `http://localhost:5173` |
-| `ML_SERVICE_URL` | Backend | Local / Render | FastAPI ML service base URL | Defaults to `http://127.0.0.1:8000` (CLI fallback) |
-| `ML_WEIGHTS_PATH` | Backend / ML | Local / Render | Path to `best_vit.pth` weights | Defaults to `ml_service/models/best_vit.pth` |
+## ML service
 
----
+Set `MODEL_WEIGHTS_PATH` to the trained ViT checkpoint and `ML_CHECKPOINT_SHA256` to its trusted SHA-256 digest. Set `NODE_ENV=production` for both the backend and the inference process to require a digest for checkpoint loading. The checksum pins an artifact. Verify training provenance before deciding which digest to trust.
 
-## 2.1 Python ML Service (`ml_service/.env`)
+## Blockchain deployment
 
-| Variable | Scope | Set In | Purpose | Fallback / If Missing |
-| :--- | :--- | :--- | :--- | :--- |
-| `PORT` | ML Service | Local / Cloud | FastAPI HTTP server port | Defaults to `8000` |
-| `MODEL_WEIGHTS_PATH` | ML Service | Local / Cloud | Absolute/relative path to ViT checkpoint | `ml_service/models/best_vit.pth` |
-| `DEVICE` | ML Service | Local / Cloud | PyTorch compute device (`cuda` or `cpu`) | Automatically selects CUDA if available, else CPU |
+For Sepolia, configure `SEPOLIA_RPC_URL`, `PRIVATE_KEY` for the funded deployer, and distinct `DEPLOY_ADMIN_ADDRESS`, `DEPLOY_CERTIFIER_ADDRESS`, `DEPLOY_ORACLE_ADDRESS`, and `DEPLOY_RESOLVER_ADDRESS`. Use independently controlled operational addresses. The deployment script grants registry roles, transfers registry administration, and removes the deployer's temporary privileges. Demo records are created on local deployments only.
 
-## 3. Blockchain (`blockchain/.env`)
-
-| Variable | Scope | Set In | Purpose | Failure Mode If Missing |
-| :--- | :--- | :--- | :--- | :--- |
-| `SEPOLIA_RPC_URL` | Deployer | Local / CI | Alchemy / Infura Sepolia RPC URL | Cannot deploy to Sepolia testnet |
-| `DEPLOYER_KEY` | Deployer | Local Secrets | Private key of contract deployer wallet | Hardhat cannot sign deployment transactions |
-| `ETHERSCAN_API_KEY`| Verifier | Local Secrets | Etherscan API key for automated source code verification | `npx hardhat verify` will fail |
-
----
-
-## 4. Startup Validation
-
-The backend includes startup assertions that check for critical configuration:
-- In `production`, missing `DATABASE_URL` halts execution immediately with code `1`.
-- In `production`, missing `RPC_URL` logs a critical alert and locks on-chain transaction indexing.
+The updated Marketplace credits refunds and seller payouts to `withdrawable(address)`. Credit holders call `withdraw(recipient)` to transfer funds. Existing deployed contracts retain their deployed bytecode. Deploy and verify the updated contract on a test network before changing application addresses, and reconcile pending orders and balances separately.

@@ -1,3 +1,4 @@
+import { BrowserProvider } from "ethers";
 import {
   SeedBatch,
   Seller,
@@ -26,6 +27,56 @@ export const API_BASE =
   (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
     ? "http://localhost:5001/api"
     : "/api");
+
+export const demoMode = import.meta.env.VITE_DEMO_MODE === "true";
+let activeSession: { address: string; token: string; expires: number; admin: boolean } | undefined;
+let pendingSession: Promise<string> | undefined;
+
+async function signIn() {
+  const ethereum = (window as any).ethereum;
+  if (!ethereum) throw new Error("Connect an Ethereum wallet to continue.");
+  const provider = new BrowserProvider(ethereum);
+  const signer = await provider.getSigner();
+  const address = await signer.getAddress();
+  if (activeSession?.address.toLowerCase() === address.toLowerCase() && activeSession.expires > Date.now()) return activeSession.token;
+
+  const exchange = async (route: string, data: object) => {
+    const response = await fetch(`${API_BASE}/auth/${route}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(10_000)
+    });
+    if (!response.ok) throw new Error(`Wallet sign-in failed (${response.status})`);
+    return (await response.json()).data;
+  };
+  const { nonce, message } = await exchange("challenge", { address });
+  const signature = await signer.signMessage(message);
+  const { token, admin } = await exchange("session", { nonce, signature, address });
+  activeSession = { address, token, admin, expires: Date.now() + 55 * 60_000 };
+  return token;
+}
+
+function walletSession() {
+  pendingSession ??= signIn().finally(() => { pendingSession = undefined; });
+  return pendingSession;
+}
+
+export async function signInWithWallet() {
+  await walletSession();
+  if (!activeSession) throw new Error("Wallet session expired");
+  return { address: activeSession.address, admin: activeSession.admin };
+}
+
+export function clearWalletSession() {
+  const token = activeSession?.token;
+  activeSession = undefined;
+  if (token) void fetch(`${API_BASE}/auth/session`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(5000)
+  }).catch(() => undefined);
+}
 
 // Session-persistent in-memory store for fallback/offline/Netlify demo execution
 let localSeeds: SeedBatch[] = (() => {
@@ -83,28 +134,19 @@ async function safeApiCall<T>(
   options?: RequestInit,
   fallback?: () => T | Promise<T>
 ): Promise<T> {
-  try {
-    // Only attempt live fetch if we have an API endpoint
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(url, { ...options, signal: controller.signal });
-    clearTimeout(timeout);
+  if (demoMode && fallback) return fallback();
 
-    if (res.ok) {
-      const json = await res.json();
-      if (json && json.success) {
-        return json.data !== undefined ? json.data : json;
-      }
-    }
-  } catch (err) {
-    // Backend unreachable or request failed — fall through to fallback
-  }
+  const headers = new Headers(options?.headers);
+  const protectedRequest = !["GET", "HEAD"].includes(options?.method ?? "GET")
+    ? !/\/(?:ipfs\/verify-tamper|blockchain\/verify-batch)$/.test(url)
+    : /\/orders(?:\?|$)/.test(url);
+  if (protectedRequest) headers.set("Authorization", `Bearer ${await walletSession()}`);
 
-  if (fallback) {
-    return fallback();
-  }
-
-  throw new Error(`API call to ${url} failed and no fallback was provided`);
+  const res = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(10_000) });
+  if (res.status === 401) activeSession = undefined;
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) throw new Error(json?.error || `API request failed (${res.status})`);
+  return json.data !== undefined ? json.data : json;
 }
 
 // ==========================================
@@ -466,13 +508,14 @@ export async function createOrder(data: {
   batchId: number;
   buyerAddress: string;
   quantityKg: number;
+  requestId?: string;
 }): Promise<any> {
   return safeApiCall<any>(
     `${API_BASE}/orders`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data)
+      body: JSON.stringify({ ...data, requestId: data.requestId ?? (demoMode ? undefined : crypto.randomUUID()) })
     },
     () => {
       const batch = localSeeds.find((s) => s.id === data.batchId);
@@ -660,7 +703,7 @@ async function calculateSha256InBrowser(message: string): Promise<string> {
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return "0x" + hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
   }
-  return "0x98f5a432b876543210fedcba9876543210fedcba9876543210fedcba98765432";
+  throw new Error("Browser cryptographic hashing is unavailable");
 }
 
 export async function verifyDocumentTamper(
@@ -676,7 +719,8 @@ export async function verifyDocumentTamper(
       body: JSON.stringify({ batchId, testDocumentText, simulateTamper })
     },
     async () => {
-      const seed = localSeeds.find((s) => s.id === batchId) || localSeeds[0];
+      const seed = localSeeds.find((s) => s.id === batchId);
+      if (!seed) throw new Error("Batch not found");
       const expectedHash = seed.certificateHash;
 
       let computedHash: string;
@@ -764,20 +808,20 @@ export async function fetchBlockchainTransactions(): Promise<any[]> {
 // ==========================================
 
 export async function analyzeSeedQuality(formData: FormData): Promise<any> {
-  try {
+  if (!demoMode) {
+    const token = await walletSession();
     const res = await fetch(`${API_BASE}/ml/seed/analyze`, {
       method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(70_000),
       body: formData
     });
-
-    const json = await res.json();
-    if (!res.ok) {
-      throw new Error(json.error || json.detail || "Seed quality assessment failed");
-    }
-    return json.data || json;
-  } catch (err: any) {
-    // If backend is unreachable (e.g. static Netlify preview), provide transparent fallback
-    console.warn("Direct ML API call unreachable, evaluating fallback:", err.message);
+    if (res.status === 401) activeSession = undefined;
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) throw new Error(json?.error || "Seed quality assessment failed");
+    return json.data;
+  }
+  {
     const cropType = String(formData.get("cropType") || "");
     if (!cropType.toLowerCase().includes("soybean")) {
       throw new Error("AI visual assessment is currently available only for soybean seeds.");

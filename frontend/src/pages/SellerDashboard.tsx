@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   fetchSellerByAddress,
   registerSeedBatch,
+  registerSeller,
   shipOrder,
   fetchOrders,
   recalculateTrustScore,
@@ -53,6 +54,9 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({ currentAddress
   const [history, setHistory] = useState<ScoreHistoryRecord[]>([]);
   const [breakdownData, setBreakdownData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [sellerName, setSellerName] = useState("");
+  const [registrationError, setRegistrationError] = useState("");
+  const [registering, setRegistering] = useState(false);
   const [activeTab, setActiveTab] = useState<"quality" | "trust" | "batches" | "orders">("quality");
 
   // Shipping Modal State
@@ -133,11 +137,40 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({ currentAddress
     );
   }
 
+  if (!seller) {
+    return (
+      <form className="sheet-surface max-w-md mx-auto my-12 p-8 space-y-4" onSubmit={async event => {
+        event.preventDefault();
+        setRegistering(true);
+        setRegistrationError("");
+        try {
+          await registerSeller({ address: currentAddress, name: sellerName.trim() });
+          await loadData();
+        } catch (error) {
+          setRegistrationError(error instanceof Error ? error.message : "Registration failed.");
+        } finally {
+          setRegistering(false);
+        }
+      }}>
+        <h1 className="text-2xl font-bold">Register as a seller</h1>
+        <label className="block">
+          Business name
+          <input className="block w-full border rounded p-2" value={sellerName}
+            onChange={event => setSellerName(event.target.value)} required maxLength={120} />
+        </label>
+        {registrationError && <p role="alert" className="text-red-700">{registrationError}</p>}
+        <button className="rounded bg-[#2E9E57] px-4 py-2 text-white" disabled={registering || !sellerName.trim()}>
+          {registering ? "Registering?" : "Register"}
+        </button>
+      </form>
+    );
+  }
+
   // Calculate 8 Dashboard Metrics (§8)
   const trustScore = seller?.trustScore ?? 50;
   const trustCategory = seller?.trustCategory || (trustScore >= 90 ? "Highly Trusted" : trustScore >= 75 ? "Trusted" : trustScore >= 60 ? "Average" : trustScore >= 40 ? "Low Trust" : "Poor Trust");
   const totalBatches = seller?.totalBatchesCount || seller?.batches?.length || 0;
-  const avgVisualQuality = seller?.avgAiQualityScore ? Math.round(seller.avgAiQualityScore) : 89;
+  const avgVisualQuality = seller.avgAiQualityScore != null ? Math.round(seller.avgAiQualityScore) : null;
   const successfulTx = seller?.successfulOrders || 0;
   const pendingOrders = orders.filter(o => o.status === "ESCROWED" || o.status === "CREATED").length;
   const verifiedCerts = seller?.certifiedBatchesCount || 0;
@@ -218,7 +251,7 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({ currentAddress
           {/* 4. Average AI Visual Quality Score */}
           <div className="p-4 rounded-[20px] bg-[#EEF8F1] border border-[#B8E4C7] shadow-xs text-center space-y-1">
             <p className="text-[10px] font-bold text-[#2E9E57] uppercase">Avg AI Quality</p>
-            <p className="font-black text-2xl text-[#2E9E57]">{avgVisualQuality}</p>
+            <p className="font-black text-2xl text-[#2E9E57]">{avgVisualQuality ?? "Unavailable"}</p>
             <span className="text-[10px] text-[#2E9E57] font-semibold">ViT-B/16 Score</span>
           </div>
 

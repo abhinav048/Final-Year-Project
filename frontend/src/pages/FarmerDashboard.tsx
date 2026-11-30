@@ -87,7 +87,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentAddress
         rating,
         comment
       });
-      alert("Feedback recorded on-chain! Seller trust score recalculated.");
+      alert("Feedback recorded. Seller trust score recalculated.");
       setReviewOrder(null);
       setComment("");
       loadOrders();

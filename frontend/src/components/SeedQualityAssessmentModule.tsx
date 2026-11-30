@@ -166,7 +166,7 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
         imagesJson: JSON.stringify(previewUrls)
       });
 
-      alert(`Batch #${batchId} published on-chain with AI Visual Quality Score (${activeReport.visualQualityScore}/100) and IPFS CID! Seller trust score recalculated.`);
+      alert(`Batch #${batchId} saved with AI Visual Quality Score (${activeReport.visualQualityScore}/100). Seller trust score recalculated.`);
       setActiveReport(null);
       setSelectedFiles([]);
       setPreviewUrls([]);
@@ -197,7 +197,7 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
             Automated Visual Quality & Defect Classification
           </h2>
           <p className="text-xs text-[#5B665F] max-w-2xl">
-            Upload seed lot photographs. Our Vision Transformer model classifies seeds across five surface categories (Intact, Broken, Immature, Skin-damaged, Spotted) and calculates an objective AI Visual Seed Quality Score anchored immutably to IPFS and Ethereum.
+            Upload seed lot photographs. Our Vision Transformer model classifies seeds across five surface categories (Intact, Broken, Immature, Skin-damaged, Spotted) and calculates an objective AI Visual Seed Quality Score.
           </p>
         </div>
 
