@@ -37,11 +37,12 @@ export const LandingPage: React.FC = () => {
   const [activeGuideTab, setActiveGuideTab] = useState<"farmer" | "seller">("farmer");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [executionModalOpen, setExecutionModalOpen] = useState(false);
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { hash } = useLocation();
   const [batchId, setBatchId] = useState("");
+  const [batchError, setBatchError] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -116,30 +117,48 @@ export const LandingPage: React.FC = () => {
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-9">
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-hero__copy">
-            <p className="landing-kicker"><Sprout size={17} aria-hidden="true" /> Seed quality and seller trust</p>
-            <h1 id="landing-title">Choose seeds <em>with confidence.</em></h1>
-            <p className="landing-hero__intro">Compare seed lots, review soybean quality reports, and see what contributes to a seller's trust score.</p>
+            <h1 id="landing-title">{t("farmerHeroTitle")} <em>{t("farmerHeroAccent")}</em></h1>
+            <p className="landing-hero__intro">{t("farmerHeroIntro")}</p>
             <div className="landing-actions">
               <Link to="/marketplace" className="landing-primary">
-                {t("browseSeedsBtn", "Browse seeds")} <ArrowRight size={18} aria-hidden="true" />
+                <Sprout size={20} aria-hidden="true" /> {t("farmerBrowseSeeds")}
+                <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <Link to="/#how-it-works" className="landing-secondary">How it works <ArrowRight size={16} aria-hidden="true" /></Link>
+              <Link to={user?.role === "farmer" ? "/farmer" : "/login"} state={{ role: "farmer" }}
+                className="landing-secondary">
+                <PackageCheck size={20} aria-hidden="true" /> {t("farmerMyOrders")}
+              </Link>
             </div>
           </div>
           <div className="landing-hero__visual">
-            <div className="landing-botanical" aria-hidden="true"><LeafDecor variant="branch" /></div>
-            <form id="verify-batch" className="batch-finder" onSubmit={event => {
+            <div className="landing-botanical" aria-hidden="true">
+              <LeafDecor variant="fern" className="botanical-frond botanical-frond--back" />
+              <LeafDecor variant="branch" className="botanical-frond botanical-frond--front" />
+              <LeafDecor variant="sprout" className="botanical-frond botanical-frond--sprout" />
+            </div>
+            <form id="verify-batch" className="batch-finder" noValidate onSubmit={event => {
               event.preventDefault();
-              if (batchId) navigate(`/verify/seed/${encodeURIComponent(batchId)}`);
+              const normalizedId = batchId.trim().replace(/[\u0966-\u096f\u0a66-\u0a6f]/g,
+                digit => String((digit.charCodeAt(0) & 0xff) - 0x66));
+              const id = Number(normalizedId);
+              if (!/^\d+$/.test(normalizedId) || !Number.isSafeInteger(id) || id <= 0) {
+                setBatchError(true);
+                event.currentTarget.querySelector("input")?.focus();
+                return;
+              }
+              navigate(`/verify/seed/${id}`);
             }}>
-              <span className="batch-finder__icon"><QrCode size={21} aria-hidden="true" /></span>
-              <label htmlFor="landing-batch">Look up a seed batch</label>
+              <label htmlFor="landing-batch"><QrCode size={22} aria-hidden="true" /> {t("farmerCheckBatch")}</label>
+              <p id="batch-hint" className="batch-finder__hint">{t("farmerBatchHint")}</p>
               <div className="batch-finder__controls">
-                <input id="landing-batch" inputMode="numeric" pattern="[1-9][0-9]*"
-                  value={batchId} onChange={event => setBatchId(event.target.value)}
-                  placeholder="Batch ID" required maxLength={15} />
-                <button type="submit">Verify <ArrowRight size={15} aria-hidden="true" /></button>
+                <input id="landing-batch" inputMode="numeric"
+                  value={batchId} onChange={event => { setBatchId(event.target.value); setBatchError(false); }}
+                  placeholder={t("farmerBatchId")} aria-label={t("farmerBatchId")} aria-required="true"
+                  aria-invalid={batchError} aria-describedby={batchError ? "batch-hint batch-error" : "batch-hint"}
+                  maxLength={16} />
+                <button type="submit">{t("farmerCheckAction")} <ArrowRight size={16} aria-hidden="true" /></button>
               </div>
+              {batchError && <p role="alert" id="batch-error" className="batch-finder__error">{t("farmerBatchError")}</p>}
             </form>
           </div>
         </section>

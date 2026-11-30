@@ -123,7 +123,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
       <div className="sheet-surface wave-pattern border border-[#E1E6DA] p-6 sm:p-10 shadow-sheet space-y-8">
 
         {/* Title & Research Filter Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#E1E6DA]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-[#E1E6DA]">
           <div>
             <h1 className="font-extrabold text-2xl sm:text-3xl text-[#121714] mt-2">
               {t("marketplaceTitle")}
@@ -134,7 +134,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
           </div>
 
           {/* Search Bar */}
-          <div className="relative w-full md:w-auto min-w-0 md:min-w-[300px]">
+          <div className="relative w-full md:w-auto min-w-0 lg:min-w-[280px]">
             <Search className="w-4 h-4 text-[#6AB547] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="search"
@@ -148,16 +148,16 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
         </div>
 
         {/* Filter Toolbar */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-[#EEF3E6] p-4 rounded-2xl border border-[#D2ECC3]">
+        <div className="marketplace-filters grid grid-cols-1 lg:grid-cols-12 gap-4 items-center bg-[#EEF3E6] p-4 rounded-2xl border border-[#D2ECC3]">
 
           {/* Categories */}
-          <div className="md:col-span-6 flex flex-wrap items-center gap-1.5">
+          <div className="lg:col-span-6 flex flex-wrap items-center gap-1.5">
             {categories.map((cat) => (
               <button
                 key={cat}
                 aria-pressed={selectedCategory === cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                   selectedCategory === cat
                     ? "bg-[#6AB547] text-white shadow-xs font-bold"
                     : "bg-white text-[#5B665F] border border-[#E1E6DA] hover:text-[#121714] hover:bg-white"
@@ -169,7 +169,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
           </div>
 
           {/* Trust Threshold Selector */}
-          <div className="md:col-span-3 flex items-center gap-2">
+          <div className="lg:col-span-3 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#6AB547] shrink-0" />
             <select
               aria-label={t("filterTrust")}
@@ -185,7 +185,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
           </div>
 
           {/* Sort Selector */}
-          <div className="md:col-span-3 flex items-center gap-2">
+          <div className="lg:col-span-3 flex items-center gap-2">
             <ArrowUpDown className="w-4 h-4 text-[#6AB547] shrink-0" />
             <select
               aria-label="Sort seed batches"
@@ -210,7 +210,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
           <ErrorState title="Could not load seed batches"
             description="Check your connection and try again." onRetry={() => setReload(value => value + 1)} />
         ) : loading && seeds.length === 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-hidden="true">
+          <div className="marketplace-grid" aria-hidden="true">
             {[0, 1, 2].map(index => (
               <div key={index} className="rounded-[20px] bg-white border border-[#E1E6DA] p-5 space-y-4">
                 <Skeleton className="h-6 w-24" />
@@ -230,7 +230,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="marketplace-grid">
             {seeds.map((seed) => {
               const isHighRisk = (seed.sellerTrustScore ?? 50) < 40;
               const ethPrice = Number(seed.pricePerKg);
@@ -239,7 +239,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
               return (
                 <div
                   key={seed.id}
-                  className={`catalogue-card bg-white rounded-[20px] border hover:shadow-card-hover flex flex-col justify-between overflow-hidden ${
+                  className={`catalogue-card min-w-0 bg-white rounded-[20px] border hover:shadow-card-hover flex flex-col justify-between overflow-hidden ${
                     isHighRisk
                       ? "border-[#F7B8B2] hover:border-[#D8503F]"
                       : "border-[#E1E6DA] hover:border-[#6AB547]"

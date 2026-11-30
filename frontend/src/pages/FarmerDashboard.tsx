@@ -275,41 +275,41 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentAddress
               No orders found for this address. Visit the Marketplace to place an escrow order.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#F7F8F3] text-[#5B665F] font-bold border-b border-[#E1E6DA]">
-                  <tr>
-                    <th className="py-3 px-4">{t("orderId")}</th>
-                    <th className="py-3 px-4">Seed Variety</th>
-                    <th className="py-3 px-4">{t("breederHub")}</th>
-                    <th className="py-3 px-4">AI Quality & Trust</th>
-                    <th className="py-3 px-4">{t("quantity")}</th>
-                    <th className="py-3 px-4">{t("totalAmount")}</th>
-                    <th className="py-3 px-4">{t("status")}</th>
-                    <th className="py-3 px-4 text-right">{t("actions")}</th>
+            <div>
+              <table className="farmer-orders w-full text-left text-xs" role="table">
+                <thead role="rowgroup" className="bg-[#F7F8F3] text-[#5B665F] font-bold border-b border-[#E1E6DA]">
+                  <tr role="row">
+                    <th scope="col" className="py-3 px-4">{t("orderId")}</th>
+                    <th scope="col" className="py-3 px-4">Seed Variety</th>
+                    <th scope="col" className="py-3 px-4">{t("breederHub")}</th>
+                    <th scope="col" className="py-3 px-4">AI Quality & Trust</th>
+                    <th scope="col" className="py-3 px-4">{t("quantity")}</th>
+                    <th scope="col" className="py-3 px-4">{t("totalAmount")}</th>
+                    <th scope="col" className="py-3 px-4">{t("status")}</th>
+                    <th scope="col" className="py-3 px-4 text-right">{t("actions")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1EFE6]">
+                <tbody role="rowgroup" className="divide-y divide-[#F1EFE6]">
                   {orders.map((order) => {
                     return (
-                      <tr key={order.id} className="hover:bg-[#F7F8F3] transition-colors">
-                        <td className="py-3.5 px-4 font-mono font-bold text-[#121714]">
+                      <tr role="row" key={order.id} className="hover:bg-[#F7F8F3] transition-colors">
+                        <td role="cell" data-label={t("orderId")} className="py-3.5 px-4 font-mono font-bold text-[#121714]">
                           #{order.id}
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td role="cell" data-label="Seed variety" className="py-3.5 px-4">
                           <p className="font-bold text-[#121714]">{order.seedName || `Lot #${order.batchId}`}</p>
                           <span className="text-[10px] text-[#5B665F] font-mono">{order.cropType || "Seed Lot"}</span>
                         </td>
-                        <td className="py-3.5 px-4 text-[#5B665F]">
+                        <td role="cell" data-label={t("breederHub")} className="py-3.5 px-4 text-[#5B665F]">
                           {order.sellerName || "Registered Breeder"}
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td role="cell" data-label="Quality and trust" className="py-3.5 px-4">
                           <div className="space-y-1">
                             {order.aiVisualQualityScore != null ? (
                               <button
                                 type="button"
                                 onClick={() => handleViewQualityReport(order)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EEF8F1] text-[#2E9E57] border border-[#B8E4C7] hover:bg-[#DDF2E4] transition-colors cursor-pointer"
+                                className="farmer-order-report inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EEF8F1] text-[#2E9E57] border border-[#B8E4C7] hover:bg-[#DDF2E4] transition-colors cursor-pointer"
                                 title="View ViT-B/16 AI Seed Quality Report"
                               >
                                 <Sparkles className="w-3 h-3 text-[#2E9E57]" />
@@ -319,7 +319,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentAddress
                               <button
                                 type="button"
                                 onClick={() => handleViewQualityReport(order)}
-                                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#5B665F] hover:text-[#121714] cursor-pointer"
+                                className="farmer-order-report inline-flex items-center gap-1 text-[10px] font-semibold text-[#5B665F] hover:text-[#121714] cursor-pointer"
                               >
                                 <FileText className="w-3 h-3 text-[#6AB547]" />
                                 <span>Batch Report</span>
@@ -333,19 +333,19 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentAddress
                             )}
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 font-semibold text-[#121714]">
+                        <td role="cell" data-label={t("quantity")} className="py-3.5 px-4 font-semibold text-[#121714]">
                           {order.quantityKg} kg
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td role="cell" data-label={t("totalAmount")} className="py-3.5 px-4">
                           <span className="font-extrabold text-[#121714]">{order.totalPriceEth} ETH</span>
                           <span className="text-[10px] text-[#5B665F] block">≈ ₹{Math.round((order.totalPriceEth || 0) * 280000)}</span>
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td role="cell" data-label={t("status")} className="py-3.5 px-4">
                           <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#EEF3E6] text-[#6AB547] border border-[#D2ECC3]">
                             {order.status}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                        <td role="cell" data-label={t("actions")} className="py-3.5 px-4 text-right farmer-orders__actions">
                           <PillButton
                             variant="ghost"
                             size="sm"
@@ -398,7 +398,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentAddress
       {/* Review Modal */}
       {reviewOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F2A1D]/70 backdrop-blur-xs">
-          <div className="bg-[#F7F8F3] border border-[#E1E6DA] rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4">
+          <div className="bg-[#F7F8F3] border border-[#E1E6DA] rounded-[28px] max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 responsive-dialog">
             <h3 className="text-lg font-black text-[#121714]">Leave Verified Buyer Review</h3>
             <p className="text-xs text-[#5B665F]">Your feedback will update the breeder's AI reliability score.</p>
             <div>
@@ -439,7 +439,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentAddress
       {/* Dispute Modal */}
       {disputeOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F2A1D]/70 backdrop-blur-xs">
-          <div className="bg-[#F7F8F3] border border-[#E1E6DA] rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4">
+          <div className="bg-[#F7F8F3] border border-[#E1E6DA] rounded-[28px] max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 responsive-dialog">
             <h3 className="text-lg font-black text-[#D8503F]">Raise Escrow Dispute</h3>
             <p className="text-xs text-[#5B665F]">This freezes the escrow funds so the seller cannot withdraw until arbitration concludes.</p>
             <div>

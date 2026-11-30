@@ -339,7 +339,7 @@ main [id] { scroll-margin-top: 6rem; }
 /* Landing and catalogue */
 .landing-hero {
   display: grid;
-  grid-template-columns: 1.15fr .85fr;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
   overflow: hidden;
   border: 1px solid #d1ddcd;
   border-radius: 2rem;
@@ -347,22 +347,15 @@ main [id] { scroll-margin-top: 6rem; }
   box-shadow: 0 24px 64px #081c1738;
 }
 .landing-hero__copy { padding: clamp(1.45rem, 5.4vw, 5rem); }
-.landing-kicker {
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-  color: #356548;
-  font-size: .8rem;
-  font-weight: 780;
-}
 .landing-hero h1 {
   margin: 1rem 0;
-  max-width: 10.5ch;
-  font-size: clamp(2.65rem, 6.1vw, 5.7rem);
+  max-width: 15ch;
+  font-size: clamp(2.2rem, 5.4vw, 5.25rem);
   line-height: .99;
-  letter-spacing: -.072em;
+  letter-spacing: -.058em;
   font-weight: 800;
   text-wrap: balance;
+  overflow-wrap: break-word;
 }
 .landing-hero h1 em { color: #28734a; font-style: normal; }
 .landing-hero__intro { max-width: 33rem; color: #425b4d; font-size: clamp(.96rem, 1.45vw, 1.15rem); }
@@ -372,7 +365,7 @@ main [id] { scroll-margin-top: 6rem; }
   align-items: center;
   justify-content: center;
   gap: .55rem;
-  min-height: 44px;
+  min-height: 48px;
   padding: .65rem 1rem;
   border-radius: .8rem;
   font-size: .88rem;
@@ -395,14 +388,23 @@ main [id] { scroll-margin-top: 6rem; }
 }
 .landing-botanical {
   position: absolute;
-  inset: 5% 16% 15%;
+  inset: 0;
   z-index: -1;
-  opacity: .65;
-  color: #9bc484;
-  transform: rotate(-19deg);
   pointer-events: none;
+  background: repeating-radial-gradient(ellipse at 85% 16%, transparent 0 32px, #bad79d15 33px, transparent 34px 55px);
 }
-.landing-botanical svg { width: 100%; height: 100%; }
+.botanical-frond { position: absolute; width: 56%; height: 88%; }
+.botanical-frond--back { inset: -3% auto auto 2%; opacity: .42; transform: rotate(16deg); }
+.botanical-frond--front { inset: -3% 6% auto auto; opacity: .96; transform: rotate(-16deg); }
+.botanical-frond--sprout { inset: 12% auto auto 31%; width: 30%; height: 48%; opacity: .6; transform: rotate(28deg); }
+.botanical-frond svg { width: 100%; height: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .botanical-frond--front { animation: leaf-settle .8s ease-out; transform-origin: 50% 85%; }
+}
+@keyframes leaf-settle {
+  from { transform: rotate(-22deg) translateY(5px); }
+  to { transform: rotate(-16deg); }
+}
 .batch-finder {
   display: grid;
   gap: .55rem;
@@ -412,13 +414,17 @@ main [id] { scroll-margin-top: 6rem; }
   border-radius: 1.15rem;
   box-shadow: 0 12px 32px #081e1766;
 }
-.batch-finder__icon { color: #266746; }
-.batch-finder label { font-weight: 800; }
+.batch-finder label { display: flex; align-items: center; gap: .55rem; font-weight: 800; color: #194c34; }
+.batch-finder label svg { flex: none; }
+.batch-finder__hint { color: #40584b; font-size: .9rem; }
+.batch-finder__error { color: #9c2d24; font-size: .88rem; font-weight: 650; }
+.batch-finder [aria-invalid="true"] { border-color: #ac362a; }
 .batch-finder__controls { display: flex; gap: .55rem; flex-wrap: wrap; }
 .batch-finder input {
   flex: 1 1 7rem;
   min-width: 0;
   padding: .55rem .75rem;
+  font-size: 1rem;
   background: #fff;
   border: 1px solid #b9cebb;
   border-radius: .65rem;
@@ -429,10 +435,57 @@ main [id] { scroll-margin-top: 6rem; }
 @media (hover: hover) {
   .catalogue-card:hover { transform: translateY(-3px); }
 }
-@media (max-width: 767px) {
+@media (max-width: 820px) {
   .landing-hero { grid-template-columns: 1fr; border-radius: 1.35rem; }
-  .landing-hero__visual { min-height: 12.5rem; }
-  .landing-botanical { inset: -10% 0 0 45%; }
+  .landing-hero__copy { padding: clamp(1.25rem, 4.5vw, 2.5rem); }
+  .landing-hero__visual { min-height: 13.25rem; align-content: center; padding: 1rem; }
+  .batch-finder { width: min(100%, 33rem); margin-inline: auto; }
+  .botanical-frond--back { width: 38%; }
+  .botanical-frond--front { width: 46%; inset: -8% -5% auto auto; }
+}
+@media (max-width: 420px) {
+  .landing-actions { margin-top: 1.15rem; }
+  .landing-actions a { flex: 1 1 100%; }
+  .batch-finder button { flex: 1 0 auto; }
+}
+@media (max-height: 470px) {
+  header.app-header { position: relative; top: auto; }
+}
+.mobile-navigation { max-height: min(70dvh, 32rem); overflow-y: auto; }
+.marketplace-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: clamp(.85rem, 2vw, 1.5rem);
+}
+.marketplace-filters button, .marketplace-filters select { min-height: 44px; }
+.responsive-dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.farmer-orders td { overflow-wrap: anywhere; }
+.farmer-orders__actions button { margin: .15rem; }
+@media (max-width: 1023px) {
+  .farmer-orders, .farmer-orders tbody { display: block; }
+  .farmer-orders thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .farmer-orders tbody tr { display: block; padding: .8rem; }
+  .farmer-orders td {
+    display: grid;
+    grid-template-columns: minmax(6rem, 35%) minmax(0, 1fr);
+    align-items: center;
+    gap: .45rem;
+    min-width: 0;
+    padding: .45rem .25rem;
+    text-align: left;
+    font-size: .9rem;
+  }
+  .farmer-orders td::before { content: attr(data-label); color: #40584b; font-size: .8rem; font-weight: 700; }
+  .farmer-orders td.farmer-orders__actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .farmer-orders__actions::before { flex: 1 0 100%; }
+  .farmer-orders__actions button, .farmer-order-report { min-height: 44px; font-size: .85rem; }
 }
 .scroll-reveal.is-revealed, .scroll-reveal-scale.is-revealed {
   animation: route-enter .38s ease-out backwards;

@@ -63,7 +63,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-3 z-40 w-full px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <header className="app-header sticky top-3 z-40 w-full px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div className="app-navbar rounded-[22px] px-3.5 sm:px-5 lg:px-6 py-2 shadow-[0_4px_20px_rgba(15,42,29,0.05)] flex items-center justify-between gap-2 sm:gap-4">
         {/* 1. Left: Two-Tone Brand Logo */}
         <div className="flex items-center shrink-0">
@@ -228,7 +228,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Mobile Menu Hamburger */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="xl:hidden w-9 h-9 rounded-full bg-white border border-[#E1E6DA] flex items-center justify-center text-[#121714] cursor-pointer hover:bg-[#EEF3E6] transition-colors shrink-0"
+            className="xl:hidden w-11 h-11 rounded-full bg-white border border-[#E1E6DA] flex items-center justify-center text-[#121714] cursor-pointer hover:bg-[#EEF3E6] transition-colors shrink-0"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-site-navigation"

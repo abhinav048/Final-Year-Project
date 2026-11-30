@@ -26,6 +26,16 @@ export interface TranslationDictionary {
 }
 
 export const TRANSLATIONS: TranslationDictionary = {
+  farmerHeroTitle: { en: "Find the right seeds", hi: "सही बीज खोजें", pa: "ਸਹੀ ਬੀਜ ਲੱਭੋ", mr: "योग्य बियाणे शोधा" },
+  farmerHeroAccent: { en: "for your farm.", hi: "अपने खेत के लिए।", pa: "ਆਪਣੇ ਖੇਤ ਲਈ।", mr: "तुमच्या शेतासाठी." },
+  farmerHeroIntro: { en: "Browse seeds by crop. Check seed quality and seller ratings before you choose.", hi: "फसल के अनुसार बीज देखें। चुनने से पहले बीज की गुणवत्ता और विक्रेता की रेटिंग देखें।", pa: "ਫ਼ਸਲ ਮੁਤਾਬਕ ਬੀਜ ਵੇਖੋ। ਚੋਣ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਬੀਜ ਦੀ ਗੁਣਵੱਤਾ ਅਤੇ ਵਿਕਰੇਤਾ ਦੀ ਰੇਟਿੰਗ ਵੇਖੋ।", mr: "पिकानुसार बियाणे पहा. निवड करण्यापूर्वी बियाण्याची गुणवत्ता आणि विक्रेत्याचे रेटिंग तपासा." },
+  farmerBrowseSeeds: { en: "Browse seeds", hi: "बीज देखें", pa: "ਬੀਜ ਵੇਖੋ", mr: "बियाणे पहा" },
+  farmerMyOrders: { en: "My orders", hi: "मेरे ऑर्डर", pa: "ਮੇਰੇ ਆਰਡਰ", mr: "माझ्या ऑर्डर" },
+  farmerCheckBatch: { en: "Check a seed batch", hi: "बीज का बैच जाँचें", pa: "ਬੀਜ ਦਾ ਬੈਚ ਜਾਂਚੋ", mr: "बियाण्याची बॅच तपासा" },
+  farmerBatchHint: { en: "Enter the batch ID from your seed label or QR link.", hi: "बीज के लेबल या QR लिंक से बैच आईडी डालें।", pa: "ਬੀਜ ਦੇ ਲੇਬਲ ਜਾਂ QR ਲਿੰਕ ਤੋਂ ਬੈਚ ਆਈਡੀ ਦਰਜ ਕਰੋ।", mr: "बियाण्याच्या लेबलवरील किंवा QR लिंकवरील बॅच आयडी टाका." },
+  farmerBatchId: { en: "Batch ID", hi: "बैच आईडी", pa: "ਬੈਚ ਆਈਡੀ", mr: "बॅच आयडी" },
+  farmerBatchError: { en: "Enter a batch ID using digits only, for example 7.", hi: "केवल अंकों में बैच आईडी डालें, जैसे 7।", pa: "ਸਿਰਫ਼ ਅੰਕਾਂ ਵਿੱਚ ਬੈਚ ਆਈਡੀ ਦਰਜ ਕਰੋ, ਜਿਵੇਂ 7।", mr: "बॅच आयडी फक्त अंकांमध्ये टाका, उदा. 7." },
+  farmerCheckAction: { en: "Check batch", hi: "बैच जाँचें", pa: "ਬੈਚ ਜਾਂਚੋ", mr: "बॅच तपासा" },
   // Navigation
   marketplace: {
     en: "Marketplace",

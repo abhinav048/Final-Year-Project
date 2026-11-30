@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 
 export interface LeafDecorProps {
   position?: "left" | "right" | "bottom-left" | "top-right";
@@ -15,6 +15,8 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
   className = "",
   variant = "branch"
 }) => {
+  const instanceId = useId();
+  const paint = (name: string) => `${instanceId}-${name}`;
   return (
     <div
       aria-hidden="true"
@@ -29,17 +31,17 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           className="w-full h-full filter drop-shadow-[0_4px_16px_rgba(46,111,64,0.12)]"
         >
           <defs>
-            <linearGradient id="leafGradImg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id={paint("leafGradImg")} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#CBEAD2" stopOpacity="0.88" />
               <stop offset="55%" stopColor="#AEE0BA" stopOpacity="0.72" />
               <stop offset="100%" stopColor="#86CF97" stopOpacity="0.55" />
             </linearGradient>
-            <linearGradient id="stemGradImg" x1="0%" y1="100%" x2="100%" y2="0%">
+            <linearGradient id={paint("stemGradImg")} x1="0%" y1="100%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#1E4D2B" />
               <stop offset="50%" stopColor="#2A6237" />
               <stop offset="100%" stopColor="#377846" />
             </linearGradient>
-            <radialGradient id="dewdropGradImg" cx="30%" cy="30%" r="70%">
+            <radialGradient id={paint("dewdropGradImg")} cx="30%" cy="30%" r="70%">
               <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
               <stop offset="60%" stopColor="#E0F5E8" stopOpacity="0.85" />
               <stop offset="100%" stopColor="#A2D7AF" stopOpacity="0.65" />
@@ -58,7 +60,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           {/* Main Stem curving gracefully from bottom to top-right */}
           <path
             d="M 48 266 C 46 216, 56 160, 92 100 C 108 72, 122 54, 132 44"
-            stroke="url(#stemGradImg)"
+            stroke={`url(#${paint("stemGradImg")})`}
             strokeWidth="2.4"
             strokeLinecap="round"
           />
@@ -67,7 +69,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 132 44 C 136 34, 147 32, 151 40 C 155 49, 145 58, 138 56 C 133 54, 131 48, 132 44 Z"
-              fill="url(#dewdropGradImg)"
+              fill={`url(#${paint("dewdropGradImg")})`}
               stroke="#275C34"
               strokeWidth="1.6"
               strokeLinejoin="round"
@@ -81,7 +83,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 50 218 C 24 218, 14 194, 25 170 C 42 162, 55 190, 50 218 Z"
-              fill="url(#leafGradImg)"
+              fill={`url(#${paint("leafGradImg")})`}
               stroke="#275C34"
               strokeWidth="1.8"
               strokeLinejoin="round"
@@ -98,7 +100,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 74 148 C 52 142, 42 120, 56 96 C 75 92, 86 118, 74 148 Z"
-              fill="url(#leafGradImg)"
+              fill={`url(#${paint("leafGradImg")})`}
               stroke="#275C34"
               strokeWidth="1.8"
               strokeLinejoin="round"
@@ -115,7 +117,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 76 146 C 96 150, 116 168, 78 190 C 80 168, 78 152, 76 146 Z"
-              fill="url(#leafGradImg)"
+              fill={`url(#${paint("leafGradImg")})`}
               stroke="#275C34"
               strokeWidth="1.8"
               strokeLinejoin="round"
@@ -136,7 +138,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 102 92 C 114 70, 138 62, 136 86 C 128 104, 110 102, 102 92 Z"
-              fill="url(#leafGradImg)"
+              fill={`url(#${paint("leafGradImg")})`}
               stroke="#275C34"
               strokeWidth="1.8"
               strokeLinejoin="round"
@@ -160,17 +162,17 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           className="w-full h-full filter drop-shadow-[0_4px_16px_rgba(46,111,64,0.12)]"
         >
           <defs>
-            <linearGradient id="leafGradFernMirrored" x1="100%" y1="0%" x2="0%" y2="100%">
+            <linearGradient id={paint("leafGradFernMirrored")} x1="100%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#CBEAD2" stopOpacity="0.88" />
               <stop offset="55%" stopColor="#AEE0BA" stopOpacity="0.72" />
               <stop offset="100%" stopColor="#86CF97" stopOpacity="0.55" />
             </linearGradient>
-            <linearGradient id="stemGradFernMirrored" x1="100%" y1="100%" x2="0%" y2="0%">
+            <linearGradient id={paint("stemGradFernMirrored")} x1="100%" y1="100%" x2="0%" y2="0%">
               <stop offset="0%" stopColor="#1E4D2B" />
               <stop offset="50%" stopColor="#2A6237" />
               <stop offset="100%" stopColor="#377846" />
             </linearGradient>
-            <radialGradient id="dewdropGradFernMirrored" cx="30%" cy="30%" r="70%">
+            <radialGradient id={paint("dewdropGradFernMirrored")} cx="30%" cy="30%" r="70%">
               <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
               <stop offset="60%" stopColor="#E0F5E8" stopOpacity="0.85" />
               <stop offset="100%" stopColor="#A2D7AF" stopOpacity="0.65" />
@@ -189,7 +191,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           {/* Main Stem curving inward to the top-left */}
           <path
             d="M 112 266 C 114 216, 104 160, 68 100 C 52 72, 38 54, 28 44"
-            stroke="url(#stemGradFernMirrored)"
+            stroke={`url(#${paint("stemGradFernMirrored")})`}
             strokeWidth="2.4"
             strokeLinecap="round"
           />
@@ -198,7 +200,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 28 44 C 24 34, 13 32, 9 40 C 5 49, 15 58, 22 56 C 27 54, 29 48, 28 44 Z"
-              fill="url(#dewdropGradFernMirrored)"
+              fill={`url(#${paint("dewdropGradFernMirrored")})`}
               stroke="#275C34"
               strokeWidth="1.6"
               strokeLinejoin="round"
@@ -211,7 +213,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 110 218 C 136 218, 146 194, 135 170 C 118 162, 105 190, 110 218 Z"
-              fill="url(#leafGradFernMirrored)"
+              fill={`url(#${paint("leafGradFernMirrored")})`}
               stroke="#275C34"
               strokeWidth="1.8"
               strokeLinejoin="round"
@@ -226,7 +228,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 86 148 C 108 142, 118 120, 104 96 C 85 92, 74 118, 86 148 Z"
-              fill="url(#leafGradFernMirrored)"
+              fill={`url(#${paint("leafGradFernMirrored")})`}
               stroke="#275C34"
               strokeWidth="1.8"
               strokeLinejoin="round"
@@ -241,7 +243,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 84 146 C 64 150, 44 168, 82 190 C 80 168, 82 152, 84 146 Z"
-              fill="url(#leafGradFernMirrored)"
+              fill={`url(#${paint("leafGradFernMirrored")})`}
               stroke="#275C34"
               strokeWidth="1.8"
               strokeLinejoin="round"
@@ -259,7 +261,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 58 92 C 46 70, 22 62, 24 86 C 32 104, 50 102, 58 92 Z"
-              fill="url(#leafGradFernMirrored)"
+              fill={`url(#${paint("leafGradFernMirrored")})`}
               stroke="#275C34"
               strokeWidth="1.8"
               strokeLinejoin="round"
@@ -281,11 +283,11 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           className="w-full h-full filter drop-shadow-[0_4px_10px_rgba(46,111,64,0.12)]"
         >
           <defs>
-            <linearGradient id="sproutGradStem" x1="0%" y1="100%" x2="0%" y2="0%">
+            <linearGradient id={paint("sproutGradStem")} x1="0%" y1="100%" x2="0%" y2="0%">
               <stop offset="0%" stopColor="#1E4D2B" />
               <stop offset="100%" stopColor="#3B7D4B" />
             </linearGradient>
-            <linearGradient id="sproutGradLeaf" x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id={paint("sproutGradLeaf")} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#C8EAD0" stopOpacity="0.8" />
               <stop offset="60%" stopColor="#A8DEB3" stopOpacity="0.6" />
               <stop offset="100%" stopColor="#81C784" stopOpacity="0.4" />
@@ -295,7 +297,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           {/* Central Stem */}
           <path
             d="M 70 170 C 70 120, 68 85, 70 35"
-            stroke="url(#sproutGradStem)"
+            stroke={`url(#${paint("sproutGradStem")})`}
             strokeWidth="2.4"
             strokeLinecap="round"
           />
@@ -304,7 +306,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 69 105 C 32 96, 12 108, 18 132 C 38 144, 64 122, 69 105 Z"
-              fill="url(#sproutGradLeaf)"
+              fill={`url(#${paint("sproutGradLeaf")})`}
               stroke="#2E6238"
               strokeWidth="1.6"
               strokeLinejoin="round"
@@ -317,7 +319,7 @@ export const LeafDecor: React.FC<LeafDecorProps> = ({
           <g>
             <path
               d="M 71 85 C 108 72, 130 84, 124 110 C 104 122, 78 104, 71 85 Z"
-              fill="url(#sproutGradLeaf)"
+              fill={`url(#${paint("sproutGradLeaf")})`}
               stroke="#2E6238"
               strokeWidth="1.6"
               strokeLinejoin="round"

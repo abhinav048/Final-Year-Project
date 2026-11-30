@@ -25,7 +25,7 @@ export const PillButton: React.FC<PillButtonProps> = ({
   // Variant styles
   const variantStyles = {
     primary:
-      "bg-[#6AB547] text-white hover:bg-[#5AA23A] active:bg-[#4D8E31] shadow-sm hover:shadow-md border border-[#5AA23A]",
+      "bg-[#22583A] text-white hover:bg-[#19452D] active:bg-[#143C26] shadow-sm hover:shadow-md border border-[#22583A]",
     secondary:
       "bg-white text-[#121714] border border-[#E1E6DA] hover:border-[#6AB547] hover:bg-[#EEF3E6] active:bg-[#E1E6DA]",
     dark:
@@ -36,7 +36,7 @@ export const PillButton: React.FC<PillButtonProps> = ({
 
   // Size styles with tap targets >= 48px for md & lg
   const sizeStyles = {
-    sm: "min-h-[38px] px-4 py-1.5 text-xs font-semibold gap-2",
+    sm: "min-h-[44px] px-4 py-1.5 text-xs font-semibold gap-2",
     md: "min-h-[48px] px-5 py-2.5 text-sm font-bold gap-2.5",
     lg: "min-h-[54px] px-7 py-3 text-base font-bold gap-3"
   }[size];
