@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { Navbar } from "./components/Navbar";
@@ -7,25 +7,27 @@ import { LoadingScreen } from "./components/LoadingScreen";
 import { DemoDataRibbon } from "./components/DemoDataRibbon";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { HelpDrawer } from "./components/HelpDrawer";
-import { LandingPage } from "./pages/LandingPage";
-import { MarketplacePage } from "./pages/MarketplacePage";
-import { SeedDetailPage } from "./pages/SeedDetailPage";
-import { FarmerDashboard } from "./pages/FarmerDashboard";
-import { SellerDashboard } from "./pages/SellerDashboard";
-import { AdminDashboard } from "./pages/AdminDashboard";
-import { PublicVerifyPage } from "./pages/PublicVerifyPage";
-import { LoginPage } from "./pages/LoginPage";
-import { BlockchainPage } from "./pages/BlockchainPage";
-import { DesignSystemPage } from "./pages/DesignSystemPage";
 import { demoMode } from "./api";
 import { connectMetaMask } from "./web3";
 
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
+const LandingPage = lazy(() => import("./pages/LandingPage").then(module => ({ default: module.LandingPage })));
+const MarketplacePage = lazy(() => import("./pages/MarketplacePage").then(module => ({ default: module.MarketplacePage })));
+const SeedDetailPage = lazy(() => import("./pages/SeedDetailPage").then(module => ({ default: module.SeedDetailPage })));
+const FarmerDashboard = lazy(() => import("./pages/FarmerDashboard").then(module => ({ default: module.FarmerDashboard })));
+const SellerDashboard = lazy(() => import("./pages/SellerDashboard").then(module => ({ default: module.SellerDashboard })));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard").then(module => ({ default: module.AdminDashboard })));
+const PublicVerifyPage = lazy(() => import("./pages/PublicVerifyPage").then(module => ({ default: module.PublicVerifyPage })));
+const LoginPage = lazy(() => import("./pages/LoginPage").then(module => ({ default: module.LoginPage })));
+const BlockchainPage = lazy(() => import("./pages/BlockchainPage").then(module => ({ default: module.BlockchainPage })));
+const DesignSystemPage = lazy(() => import("./pages/DesignSystemPage").then(module => ({ default: module.DesignSystemPage })));
+
 function AppContent() {
   const { user } = useAuth();
   const [isWalletConnected, setIsWalletConnected] = useState(false);
-  const [showInitialLoader, setShowInitialLoader] = useState(true);
+  const { pathname, hash } = useLocation();
+  useEffect(() => { if (!hash) window.scrollTo(0, 0); }, [pathname, hash]);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   const activeAddress = user?.address ?? (demoMode ? "0x976EA74026E726554dB657fA54763abd0C3a0aa9" : "");
@@ -42,18 +44,9 @@ function AppContent() {
 
   return (
     <div className="min-h-screen flex flex-col bg-deep-backdrop text-[#121714] relative selection:bg-[#6AB547] selection:text-white">
-      {/* 1. Permanent Demo Data / Sepolia Ribbon (§11.4 Rule 10) */}
-      <DemoDataRibbon onReplayLoader={() => setShowInitialLoader(true)} />
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <DemoDataRibbon />
 
-      {/* 2. Seedling Sprouting Loading Animation on Mount */}
-      {showInitialLoader && (
-        <LoadingScreen
-          minDurationMs={7000}
-          onComplete={() => setShowInitialLoader(false)}
-        />
-      )}
-
-      {/* 3. Navigation with Language Selector, Roles & First-Run Guide Trigger */}
       <Navbar
         onConnectWallet={handleConnectWallet}
         isWalletConnected={isWalletConnected}
@@ -61,7 +54,9 @@ function AppContent() {
       />
 
       {/* 4. Main Content Area */}
-      <main className="flex-1 mt-4">
+      <main id="main-content" tabIndex={-1} className="flex-1 mt-4">
+        <Suspense fallback={<LoadingScreen />}>
+        <div key={pathname} className="page-enter">
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -98,6 +93,8 @@ function AppContent() {
           <Route path="/verify/seed/:id" element={<PublicVerifyPage />} />
           <Route path="/design-system" element={<DesignSystemPage />} />
         </Routes>
+        </div>
+        </Suspense>
       </main>
 
       {/* 5. Guided First-Run 3-Step Onboarding Modal (§11.4 Rule 2) */}

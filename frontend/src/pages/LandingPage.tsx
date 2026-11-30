@@ -1,6 +1,6 @@
 import { demoMode } from "../api";
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { fetchAnalytics } from "../api";
 import { AnalyticsData } from "../types";
 import { useAuth } from "../context/AuthContext";
@@ -26,10 +26,10 @@ import {
   PackageCheck,
   Truck,
   ChevronDown,
-  Coins,
   Cpu,
   Search,
-  Award
+  Coins,
+  Award,
 } from "lucide-react";
 
 export const LandingPage: React.FC = () => {
@@ -40,9 +40,21 @@ export const LandingPage: React.FC = () => {
   const { login } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const [batchId, setBatchId] = useState("");
 
   useEffect(() => {
-    fetchAnalytics().then(setStats).catch(() => {});
+    let current = true;
+    fetchAnalytics().then(data => { if (current) setStats(data); }).catch(() => {});
+    return () => { current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
+
+  useEffect(() => {
+    if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     // Scroll-triggered animations for elements as user scrolls down
     const observer = new IntersectionObserver(
@@ -50,6 +62,7 @@ export const LandingPage: React.FC = () => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add("is-revealed");
+            observer.unobserve(entry.target);
           }
         });
       },
@@ -57,7 +70,7 @@ export const LandingPage: React.FC = () => {
     );
 
     const elements = document.querySelectorAll(".scroll-reveal, .scroll-reveal-scale");
-    elements.forEach((el) => observer.observe(el));
+    elements.forEach(el => { if (!el.classList.contains("is-revealed")) observer.observe(el); });
 
     return () => observer.disconnect();
   }, [activeGuideTab]);
@@ -100,199 +113,55 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="space-y-0 pb-16">
-      {/* ======================================================== */}
-      {/* 1. TOP DRAMATIC BACKDROP (§11.5)                        */}
-      {/* Deep-green backdrop with tagline & oversized wordmark     */}
-      {/* ======================================================== */}
-      <section className="relative pt-12 pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden text-center">
-        {/* Subtle Ambient Green Aura */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-64 bg-[#6AB547]/15 blur-[120px] pointer-events-none" />
-
-        <div className="max-w-5xl mx-auto relative z-10">
-          {/* Small Top Tagline */}
-          <p className="text-xs sm:text-sm text-[#A2B1A8] font-semibold tracking-wide mb-3 flex items-center justify-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#6AB547] animate-pulse" />
-            <span>{t("topTagline", "Plant genuine seeds, secure honest harvest • Verified on Sepolia Testnet")}</span>
-          </p>
-
-          {/* Giant Bold Display Wordmark: "SeedSure" peeking above the sheet */}
-          <div className="font-extrabold text-7xl sm:text-9xl md:text-[130px] lg:text-[160px] tracking-tight leading-none select-none opacity-95">
-            <span className="text-white">Seed</span>
-            <span className="text-[#6AB547]">Sure</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================== */}
-      {/* 2. THE FLOATING SHEET CARD (§11.1, §11.2, §11.5)        */}
-      {/* Rounded 28px off-white #F7F8F3 card with wave pattern    */}
-      {/* ======================================================== */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 -mt-16 sm:-mt-20 relative z-20">
-        <div className="sheet-surface wave-pattern border border-[#E1E6DA] overflow-hidden relative">
-
-          {/* ==================================================== */}
-          {/* HERO SECTION WITH BOTANICAL ARTWORK & HIGHER-IMPACT TYPOGRAPHY */}
-          {/* ==================================================== */}
-          <div className="px-4 sm:px-10 lg:px-16 pt-12 sm:pt-20 pb-16 sm:pb-24 text-center relative overflow-hidden">
-            
-            {/* Subtle Radiant Botanical Glow */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-[#6AB547]/8 blur-[100px] rounded-full pointer-events-none" />
-
-            {/* Botanical Leaf Art - Elegantly Aligned alongside the Headline with Interactive Sway */}
-            <div className="hidden lg:block absolute left-3 xl:left-8 top-12 xl:top-14 w-28 h-48 xl:w-36 xl:h-60 pointer-events-auto opacity-90 animate-float-left leaf-interactive">
-              <LeafDecor variant="branch" />
-            </div>
-            <div className="hidden lg:block absolute right-3 xl:right-8 top-12 xl:top-14 w-28 h-48 xl:w-36 xl:h-60 pointer-events-auto opacity-90 animate-float-right leaf-interactive">
-              <LeafDecor variant="fern" />
-            </div>
-
-            {/* TagPill */}
-            <div className="flex justify-center mb-6">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 border border-[#D2ECC3] shadow-[0_2px_10px_rgba(106,181,71,0.08)] text-xs font-bold text-[#1E4D2B] backdrop-blur-md hover:border-[#6AB547] transition-all">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#6AB547] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#6AB547]"></span>
-                </span>
-                <Sparkles className="w-3.5 h-3.5 text-[#6AB547]" />
-                <span>{t("heroPillTag", "Verified seeds • Cryptographically protected payments")}</span>
-              </div>
-            </div>
-
-            {/* High-Impact Headline with Botanical Emphasis */}
-            <h1 className="text-4xl sm:text-6xl lg:text-[72px] font-black leading-[1.1] tracking-tight max-w-4xl mx-auto text-[#121714]">
-              {t("heroTitle1", "Buy genuine seeds")}{" "}
-              <span className="relative inline-block whitespace-nowrap">
-                <span className="bg-gradient-to-r from-[#2A6638] via-[#52A332] to-[#258540] bg-clip-text text-transparent">
-                  {t("heroTitleAccent", "with proof,")}
-                </span>
-                {/* Organic Botanical Curved Accent Underline */}
-                <svg
-                  className="absolute -bottom-2 left-0 w-full h-3 text-[#6AB547]/60 overflow-visible"
-                  viewBox="0 0 200 12"
-                  fill="none"
-                  preserveAspectRatio="none"
-                >
-                  <path
-                    d="M 2 8 C 45 2, 110 12, 198 4"
-                    stroke="currentColor"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>{" "}
-              {t("heroTitle2", "not promises.")}
-            </h1>
-
-            {/* Subtitle */}
-            <p className="mt-7 text-base sm:text-lg text-[#556359] max-w-2xl mx-auto leading-relaxed font-normal">
-              {t("heroSubtitle", "Every seed lot is authenticated with a tamper-proof laboratory certificate on Ethereum. Your payment stays securely locked in escrow until you confirm healthy seedling viability.")}
-            </p>
-
-            {/* Dual CTAs with Trailing Arrow Chip */}
-            <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4">
-              <Link to="/marketplace">
-                <PillButton
-                  variant="primary"
-                  size="lg"
-                  withArrow
-                  className="shadow-[0_8px_24px_rgba(106,181,71,0.28)] hover:shadow-[0_12px_32px_rgba(106,181,71,0.38)] hover:scale-[1.02] transition-all"
-                >
-                  {t("browseSeedsBtn", "Browse certified seeds")}
-                </PillButton>
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-9">
+        <section className="landing-hero" aria-labelledby="landing-title">
+          <div className="landing-hero__copy">
+            <p className="landing-kicker"><Sprout size={17} aria-hidden="true" /> Seed quality and seller trust</p>
+            <h1 id="landing-title">Choose seeds <em>with confidence.</em></h1>
+            <p className="landing-hero__intro">Compare seed lots, review soybean quality reports, and see what contributes to a seller's trust score.</p>
+            <div className="landing-actions">
+              <Link to="/marketplace" className="landing-primary">
+                {t("browseSeedsBtn", "Browse seeds")} <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <Link to="/verify/seed/1">
-                <PillButton
-                  variant="secondary"
-                  size="lg"
-                  withArrow
-                  className="shadow-xs hover:shadow-md hover:border-[#6AB547] hover:bg-white hover:scale-[1.02] transition-all"
-                >
-                  {t("verifyBatchBtn", "Verify a seed batch")}
-                </PillButton>
-              </Link>
-            </div>
-
-            {/* Trust Assurance Micro-Notes */}
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs font-semibold text-[#48554D]">
-              <span className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/70 border border-[#E1E6DA] shadow-xs backdrop-blur-xs">
-                <span className="w-4 h-4 rounded-full bg-[#EEF8F1] flex items-center justify-center text-[#2E9E57]">
-                  <Check className="w-2.5 h-2.5 stroke-[3]" />
-                </span>
-                <span>{t("trustNoteZeroRisk", "Zero advance risk for farmers")}</span>
-              </span>
-              <span className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/70 border border-[#E1E6DA] shadow-xs backdrop-blur-xs">
-                <span className="w-4 h-4 rounded-full bg-[#EEF8F1] flex items-center justify-center text-[#2E9E57]">
-                  <Check className="w-2.5 h-2.5 stroke-[3]" />
-                </span>
-                <span>{t("trustNoteQr", "SHA-256 cryptographic QR tags")}</span>
-              </span>
-              <span className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/70 border border-[#E1E6DA] shadow-xs backdrop-blur-xs">
-                <span className="w-4 h-4 rounded-full bg-[#EEF8F1] flex items-center justify-center text-[#2E9E57]">
-                  <Check className="w-2.5 h-2.5 stroke-[3]" />
-                </span>
-                <span>{t("trustNoteAiGate", "AI seller reliability gate")}</span>
-              </span>
+              <Link to="/#how-it-works" className="landing-secondary">How it works <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
           </div>
-
-          {/* ==================================================== */}
-          {/* TRUST-STAT STRIP (§11.5)                             */}
-          {/* ==================================================== */}
-          <div className="tint-sage border-y border-[#E1E6DA] px-4 sm:px-10 py-8 relative overflow-hidden">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 text-center sm:text-left">
-              <div className="p-3 scroll-reveal stagger-1 rounded-2xl hover:bg-white/60 transition-colors">
-                <div className="flex items-center justify-center sm:justify-start gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6AB547]">
-                  <Coins className="w-4 h-4" />
-                  <span>{t("metricPaymentProtected", "Payment Protected")}</span>
-                </div>
-                <p className="text-2xl sm:text-3xl font-black text-[#121714] mt-1">
-                  Ξ {stats?.activeEscrowEth || "4.85"} ETH
-                </p>
-                <p className="text-[11px] text-[#5B665F]">
-                  {t("metricEscrowSub", "≈ ₹13,58,000 INR held safely in escrow")}
-                </p>
+          <div className="landing-hero__visual">
+            <div className="landing-botanical" aria-hidden="true"><LeafDecor variant="branch" /></div>
+            <form id="verify-batch" className="batch-finder" onSubmit={event => {
+              event.preventDefault();
+              if (batchId) navigate(`/verify/seed/${encodeURIComponent(batchId)}`);
+            }}>
+              <span className="batch-finder__icon"><QrCode size={21} aria-hidden="true" /></span>
+              <label htmlFor="landing-batch">Look up a seed batch</label>
+              <div className="batch-finder__controls">
+                <input id="landing-batch" inputMode="numeric" pattern="[1-9][0-9]*"
+                  value={batchId} onChange={event => setBatchId(event.target.value)}
+                  placeholder="Batch ID" required maxLength={15} />
+                <button type="submit">Verify <ArrowRight size={15} aria-hidden="true" /></button>
               </div>
-
-              <div className="p-3 scroll-reveal stagger-2 rounded-2xl hover:bg-white/60 transition-colors">
-                <div className="flex items-center justify-center sm:justify-start gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2F8F83]">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>{t("metricLabCertified", "Lab Certified Lots")}</span>
-                </div>
-                <p className="text-2xl sm:text-3xl font-black text-[#121714] mt-1">
-                  {stats?.certifiedBatches || 9} Batches
-                </p>
-                <p className="text-[11px] text-[#5B665F]">
-                  {t("metricLabSub", "100% tamper-verified on blockchain")}
-                </p>
-              </div>
-
-              <div className="p-3 scroll-reveal stagger-3 rounded-2xl hover:bg-white/60 transition-colors">
-                <div className="flex items-center justify-center sm:justify-start gap-1.5 text-xs font-bold uppercase tracking-wider text-[#E9A93B]">
-                  <Building2 className="w-4 h-4" />
-                  <span>{t("metricAccreditedBreeders", "Accredited Breeders")}</span>
-                </div>
-                <p className="text-2xl sm:text-3xl font-black text-[#121714] mt-1">
-                  {stats?.totalSellers || 3} Institutes
-                </p>
-                <p className="text-[11px] text-[#5B665F]">
-                  {t("metricBreedersSub", "Audited by Certification Authority")}
-                </p>
-              </div>
-
-              <div className="p-3 scroll-reveal stagger-4 rounded-2xl hover:bg-white/60 transition-colors">
-                <div className="flex items-center justify-center sm:justify-start gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2E9E57]">
-                  <Award className="w-4 h-4" />
-                  <span>{t("metricSatisfaction", "Farmer Satisfaction")}</span>
-                </div>
-                <p className="text-2xl sm:text-3xl font-black text-[#121714] mt-1">
-                  98.4%
-                </p>
-                <p className="text-[11px] text-[#5B665F]">
-                  {t("metricSatisfactionSub", "Zero dispute loss on certified seeds")}
-                </p>
-              </div>
-            </div>
+            </form>
           </div>
+        </section>
+        <div className="sheet-surface landing-sections overflow-hidden relative mt-6">
+
+          {stats && Number.isFinite(stats.totalBatches) && (
+            <dl className="grid grid-cols-2 gap-4 border-b border-[#DFE8D8] bg-[#EDF3E7] px-5 py-6 sm:px-10 lg:grid-cols-4">
+              {[
+                { label: "Registered batches", value: stats.totalBatches, Icon: Sprout },
+                { label: "Certified batches", value: stats.certifiedBatches, Icon: ShieldCheck },
+                { label: "Registered sellers", value: stats.totalSellers, Icon: Building2 },
+                { label: "Simulated orders", value: stats.totalOrders, Icon: PackageCheck }
+              ].map(({ label, value, Icon }) => (
+                <div key={label} className="rounded-xl bg-white/60 px-3 py-2">
+                  <dt className="flex items-center gap-2 text-xs font-semibold text-[#356548]">
+                    <Icon size={15} aria-hidden="true" /> {label}
+                  </dt>
+                  <dd className="text-2xl font-extrabold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
 
           {/* ==================================================== */}
           {/* THE PROBLEM: 3 CARDS (§11.5)                         */}

@@ -102,10 +102,7 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
     setSuccessMsg(null);
 
     try {
-      setAnalysisStep("Validating image resolution & converting to 224×224 RGB...");
-      await new Promise(r => setTimeout(r, 600));
-
-      setAnalysisStep("Executing Vision Transformer (ViT-B/16) tensor inference...");
+      setAnalysisStep("Uploading photos and assessing seed quality…");
       const formData = new FormData();
       formData.append("batchId", batchId);
       formData.append("cropType", cropType);
@@ -116,9 +113,6 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
       });
 
       const result = await analyzeSeedQuality(formData);
-
-      setAnalysisStep("Aggregating 5-class distribution & calculating Visual Quality Score...");
-      await new Promise(r => setTimeout(r, 400));
 
       setActiveReport(result);
       setSuccessMsg(`Analysis complete! Visual Quality Score: ${result.visualQualityScore}/100 (${result.qualityCategory}). Review report below.`);

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchSeeds, createOrder } from "../api";
+import { ErrorState, Skeleton } from "../components/ErrorState";
 import { SeedBatch } from "../types";
 import { TrustBadge } from "../components/TrustBadge";
 import { useLanguage } from "../context/LanguageContext";
@@ -33,6 +34,9 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
   const navigate = useNavigate();
   const [seeds, setSeeds] = useState<SeedBatch[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [minTrust, setMinTrust] = useState<number | undefined>(undefined);
@@ -56,27 +60,27 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
     "Cash Crops": t("cashCrops")
   };
 
-  const loadSeeds = async () => {
-    setLoading(true);
-    try {
-      const data = await fetchSeeds({
-        q: search || undefined,
-        category: selectedCategory !== "All" ? selectedCategory : undefined,
-        minTrust: minTrust,
-        certifiedOnly: certifiedOnly,
-        sort: sortBy
-      });
-      setSeeds(data);
-    } catch (err: any) {
-      console.error("Error loading seeds:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(search.trim()), 240);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
-    loadSeeds();
-  }, [search, selectedCategory, minTrust, certifiedOnly, sortBy]);
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(false);
+    fetchSeeds({
+      q: query || undefined,
+      category: selectedCategory === "All" ? undefined : selectedCategory,
+      minTrust,
+      certifiedOnly,
+      sort: sortBy
+    }, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setSeeds(data); })
+      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [query, selectedCategory, minTrust, certifiedOnly, sortBy, reload]);
 
   const handleOpenBuy = (seed: SeedBatch) => {
     if (!currentAddress) {
@@ -121,11 +125,6 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
         {/* Title & Research Filter Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#E1E6DA]">
           <div>
-            <div className="flex items-center gap-2">
-              <TagPill icon={<Sparkles className="w-3.5 h-3.5 text-[#6AB547]" />}>
-                {t("verifiedOnChainLots", "Verified On-Chain Lots")}
-              </TagPill>
-            </div>
             <h1 className="font-extrabold text-2xl sm:text-3xl text-[#121714] mt-2">
               {t("marketplaceTitle")}
             </h1>
@@ -135,10 +134,11 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
           </div>
 
           {/* Search Bar */}
-          <div className="relative w-full md:w-auto min-w-[280px] sm:min-w-[340px]">
+          <div className="relative w-full md:w-auto min-w-0 md:min-w-[300px]">
             <Search className="w-4 h-4 text-[#6AB547] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
-              type="text"
+              type="search"
+              aria-label={t("searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("searchPlaceholder")}
@@ -155,6 +155,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
             {categories.map((cat) => (
               <button
                 key={cat}
+                aria-pressed={selectedCategory === cat}
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   selectedCategory === cat
@@ -171,6 +172,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
           <div className="md:col-span-3 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#6AB547] shrink-0" />
             <select
+              aria-label={t("filterTrust")}
               value={minTrust || ""}
               onChange={(e) => setMinTrust(e.target.value ? Number(e.target.value) : undefined)}
               className="w-full text-xs font-semibold rounded-full border border-[#E1E6DA] py-2 px-3 bg-white text-[#121714] focus:outline-none focus:border-[#6AB547] shadow-xs cursor-pointer"
@@ -186,6 +188,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
           <div className="md:col-span-3 flex items-center gap-2">
             <ArrowUpDown className="w-4 h-4 text-[#6AB547] shrink-0" />
             <select
+              aria-label="Sort seed batches"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               className="w-full text-xs font-semibold rounded-full border border-[#E1E6DA] py-2 px-3 bg-white text-[#121714] focus:outline-none focus:border-[#6AB547] shadow-xs cursor-pointer"
@@ -200,12 +203,21 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
         </div>
 
         {/* Seed Cards Grid */}
-        {loading ? (
-          <div className="text-center py-20">
-            <div className="inline-block w-8 h-8 border-3 border-[#6AB547] border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs text-[#5B665F] mt-3 font-semibold">
-              {t("queryingSeeds", "Querying verified seed records on smart contract...")}
-            </p>
+        <p className="text-sm text-[#425b4d]" role="status">
+          {loading ? "Loading seed batches…" : loadError ? "" : `${seeds.length} seed ${seeds.length === 1 ? "batch" : "batches"}`}
+        </p>
+        {loadError ? (
+          <ErrorState title="Could not load seed batches"
+            description="Check your connection and try again." onRetry={() => setReload(value => value + 1)} />
+        ) : loading && seeds.length === 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-hidden="true">
+            {[0, 1, 2].map(index => (
+              <div key={index} className="rounded-[20px] bg-white border border-[#E1E6DA] p-5 space-y-4">
+                <Skeleton className="h-6 w-24" />
+                <Skeleton className="h-8 w-3/4" />
+                <Skeleton className="h-24 w-full" />
+              </div>
+            ))}
           </div>
         ) : seeds.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-[24px] border border-[#E1E6DA]">
@@ -227,7 +239,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ currentAddress
               return (
                 <div
                   key={seed.id}
-                  className={`bg-white rounded-[20px] border transition-all duration-200 hover:shadow-card-hover flex flex-col justify-between overflow-hidden ${
+                  className={`catalogue-card bg-white rounded-[20px] border hover:shadow-card-hover flex flex-col justify-between overflow-hidden ${
                     isHighRisk
                       ? "border-[#F7B8B2] hover:border-[#D8503F]"
                       : "border-[#E1E6DA] hover:border-[#6AB547]"

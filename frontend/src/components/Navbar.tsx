@@ -40,23 +40,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const activeLangObj =
     SUPPORTED_LANGUAGES.find((l) => l.code === language) || SUPPORTED_LANGUAGES[0];
 
-  const handleNavClick = (path: string, e: React.MouseEvent) => {
-    if (path.includes("#")) {
-      e.preventDefault();
-      const [, hash] = path.split("#");
-      if (location.pathname !== "/") {
-        navigate("/");
-        setTimeout(() => {
-          const el = document.getElementById(hash);
-          if (el) el.scrollIntoView({ behavior: "smooth" });
-        }, 150);
-      } else {
-        const el = document.getElementById(hash);
-        if (el) el.scrollIntoView({ behavior: "smooth" });
-      }
-    }
-    setMobileMenuOpen(false);
-  };
+  const handleNavClick = () => setMobileMenuOpen(false);
 
   const handleLogout = () => {
     logout();
@@ -68,7 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { label: t("marketplace", "Marketplace"), path: "/marketplace" },
     { label: t("howItWorks", "How it works"), path: "/#how-it-works" },
     { label: t("trustScore", "Trust score"), path: "/#trust-score" },
-    { label: t("verifyBag", "Verify Bag"), path: "/verify/seed/1" },
+    { label: t("verifyBag", "Verify Bag"), path: "/#verify-batch" },
     { label: t("faq", "FAQ"), path: "/#faq" }
   ];
 
@@ -79,8 +63,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-4 z-40 w-full px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      <div className="bg-[#F7F8F3]/95 backdrop-blur-md border border-[#E1E6DA] rounded-full px-3.5 sm:px-5 lg:px-6 py-2 shadow-[0_4px_20px_rgba(15,42,29,0.05)] flex items-center justify-between gap-2 sm:gap-4">
+    <header className="sticky top-3 z-40 w-full px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div className="app-navbar rounded-[22px] px-3.5 sm:px-5 lg:px-6 py-2 shadow-[0_4px_20px_rgba(15,42,29,0.05)] flex items-center justify-between gap-2 sm:gap-4">
         {/* 1. Left: Two-Tone Brand Logo */}
         <div className="flex items-center shrink-0">
           <Link to="/" className="flex items-center gap-2 group shrink-0">
@@ -96,14 +80,15 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* 2. Center: Desktop Navigation Links (Properly Centered) */}
-        <nav className="hidden lg:flex items-center justify-center gap-1 xl:gap-1.5 flex-1 max-w-2xl mx-auto">
+        <nav className="hidden xl:flex items-center justify-center gap-1 xl:gap-1.5 flex-1 max-w-2xl mx-auto">
           {navLinks.map((link) => {
-            const isActive = location.pathname === link.path;
+            const isActive = location.pathname + location.hash === link.path;
             return (
               <Link
                 key={link.path}
                 to={link.path}
-                onClick={(e) => handleNavClick(link.path, e)}
+                onClick={handleNavClick}
+                aria-current={isActive ? "page" : undefined}
                 className={`px-2.5 xl:px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                   isActive
                     ? "text-[#121714] bg-[#EEF3E6] font-bold"
@@ -243,8 +228,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Mobile Menu Hamburger */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden w-9 h-9 rounded-full bg-white border border-[#E1E6DA] flex items-center justify-center text-[#121714] cursor-pointer hover:bg-[#EEF3E6] transition-colors shrink-0"
+            className="xl:hidden w-9 h-9 rounded-full bg-white border border-[#E1E6DA] flex items-center justify-center text-[#121714] cursor-pointer hover:bg-[#EEF3E6] transition-colors shrink-0"
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-site-navigation"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -253,7 +240,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden mt-2 p-4 rounded-3xl bg-[#F7F8F3] border border-[#E1E6DA] shadow-xl space-y-3 animate-in fade-in duration-150">
+        <div id="mobile-site-navigation" className="mobile-navigation xl:hidden mt-2 p-4 rounded-3xl bg-[#F7F8F3] border border-[#E1E6DA] shadow-xl space-y-3 animate-in fade-in duration-150">
           {/* Active User Header in Drawer */}
           {user ? (
             <div className="p-3 bg-white rounded-2xl border border-[#E1E6DA] flex items-center justify-between">
@@ -314,7 +301,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Link
                 key={link.path}
                 to={link.path}
-                onClick={(e) => handleNavClick(link.path, e)}
+                onClick={handleNavClick}
                 className="block px-4 py-2 rounded-xl text-xs font-bold text-[#121714] hover:bg-[#EEF3E6] transition-colors"
               >
                 {link.label}

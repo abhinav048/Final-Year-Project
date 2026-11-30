@@ -1,4 +1,3 @@
-import { ethers } from "ethers";
 
 // Known demo accounts
 export const DEMO_ROLES = [
@@ -37,7 +36,8 @@ export interface Web3State {
 
 export async function connectMetaMask(): Promise<{ address: string; chainId: number }> {
   if (typeof window !== "undefined" && (window as any).ethereum) {
-    const provider = new ethers.BrowserProvider((window as any).ethereum);
+    const { BrowserProvider } = await import("ethers");
+    const provider = new BrowserProvider((window as any).ethereum);
     const accounts = await provider.send("eth_requestAccounts", []);
     const network = await provider.getNetwork();
     return {

@@ -1,4 +1,3 @@
-import { BrowserProvider } from "ethers";
 import {
   SeedBatch,
   Seller,
@@ -35,6 +34,7 @@ let pendingSession: Promise<string> | undefined;
 async function signIn() {
   const ethereum = (window as any).ethereum;
   if (!ethereum) throw new Error("Connect an Ethereum wallet to continue.");
+  const { BrowserProvider } = await import("ethers");
   const provider = new BrowserProvider(ethereum);
   const signer = await provider.getSigner();
   const address = await signer.getAddress();
@@ -142,7 +142,7 @@ async function safeApiCall<T>(
     : /\/orders(?:\?|$)/.test(url);
   if (protectedRequest) headers.set("Authorization", `Bearer ${await walletSession()}`);
 
-  const res = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(url, { ...options, headers, signal: options?.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000) });
   if (res.status === 401) activeSession = undefined;
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.success) throw new Error(json?.error || `API request failed (${res.status})`);
@@ -159,7 +159,7 @@ export async function fetchSeeds(params?: {
   minTrust?: number;
   certifiedOnly?: boolean;
   sort?: string;
-}): Promise<SeedBatch[]> {
+}, signal?: AbortSignal): Promise<SeedBatch[]> {
   const query = new URLSearchParams();
   if (params?.q) query.set("q", params.q);
   if (params?.category) query.set("category", params.category);
@@ -169,7 +169,7 @@ export async function fetchSeeds(params?: {
 
   return safeApiCall<SeedBatch[]>(
     `${API_BASE}/seeds?${query.toString()}`,
-    undefined,
+    { signal },
     () => {
       let filtered = [...localSeeds];
 
