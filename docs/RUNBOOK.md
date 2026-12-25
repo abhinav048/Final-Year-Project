@@ -4,6 +4,19 @@ This runbook outlines operational procedures for running, managing, and troubles
 
 ---
 
+## Updating existing installations
+
+Back up SQLite and the upload directory before upgrading. Restart the API to create the `seed_certificates` table. Existing expiry dates and certificate hashes are preserved. Newly initialized demo datasets use sample expiry dates one year ahead.
+
+| Symptom | Operator action |
+| --- | --- |
+| Certificate check returns 422 | Paste the original text. If the saved digest came from a placeholder, retain the old record and register a corrected batch with a fresh identifier. |
+| Assessment rejected with 409 | Check the seller wallet, batch number, crop and variety. Run a fresh assessment before publishing. |
+| Expired or sold-out listing | Select an eligible batch. Check remaining stock after purchase. Browser demo stock is scoped to the session. |
+| Checkout total appears shorter | Compare numeric values. Trailing zeros may be omitted after rounding to eight decimal places. |
+
+Run `npm --prefix frontend test` and `npm --prefix backend test` from the repository root. The API test uses an in-memory database.
+
 ## 1. How to Redeploy Smart Contracts
 
 ### Local Development (Chain 31337)

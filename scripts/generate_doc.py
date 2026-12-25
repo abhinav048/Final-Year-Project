@@ -42,6 +42,14 @@ def render():
             document.add_heading(line[2:], level=0)
         elif line.strip():
             document.add_paragraph(clean(line))
+    for grid in document.tables:
+        for row in grid.rows:
+            for cell in row.cells:
+                for paragraph in cell.paragraphs:
+                    paragraph.paragraph_format.keep_together = True
+        for cell in grid.rows[0].cells:
+            for paragraph in cell.paragraphs:
+                paragraph.paragraph_format.keep_with_next = True
     document.core_properties.title = "SeedSure System Architecture and Working Specification"
     document.save(OUTPUT)
 

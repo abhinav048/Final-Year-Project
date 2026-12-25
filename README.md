@@ -99,7 +99,7 @@ Final Year Project/
 │   │   ├── Marketplace.sol          # Non-custodial escrow & trust threshold gating
 │   │   ├── FeedbackRegistry.sol     # Verified order reviews
 │   │   └── SellerRegistry.sol       # Breeder accreditation & suspension
-│   └── test/SeedSure.test.js        # Automated test suite (11/11 passing)
+│   └── test/SeedSure.test.js        # Automated test suite (13 contract tests)
 ├── ml_service/               # Python ML Inference Service
 │   ├── main.py                      # FastAPI server (POST /api/ml/seed/analyze)
 │   ├── model.py                     # ViT-B/16 PyTorch architecture & loader
@@ -137,7 +137,7 @@ Final Year Project/
 
 ### Step 1: Smart Contracts (Hardhat)
 ```bash
-# Run unit tests (11 automated tests)
+# Run unit tests (13 automated tests)
 npm --prefix blockchain test
 
 # Compile contracts
@@ -176,23 +176,21 @@ npm run dev
 
 ## 🧪 Testing the Complete Workflow
 
-1. **Seller Image Upload & ViT Analysis**:
-   - Go to Seller Dashboard (`/seller`), select the **"AI Seed Quality Assessment"** tab.
-   - Choose crop **Soybean**, variety **JS-335**, and drag & drop seed photographs.
-   - Click **"Analyze Seed Quality"**. Watch the animated 4-step pipeline: validation $\to$ preprocessing $\to$ ViT inference $\to$ quality score calculation.
-   - Inspect the interactive batch quality report with 5-class distribution stack bars and individual image predictions.
-   - Click **"Confirm & Publish Batch"** to anchor the assessment on IPFS and the Ethereum smart contract.
+Run these checks from the repository root with dependencies installed in each package.
 
-2. **Dynamic Seller Trust Recalculation**:
-   - Notice the Seller Hub displays the updated **Seller Trust Score** and an auditable entry in the **Trust Score Audit Trail** stating: `"New batch quality assessment (JS-335)"`.
-   - View parameter-wise breakdown bars and actionable recommendations.
+```bash
+npm --prefix frontend test
+npm --prefix backend test
+npm --prefix blockchain test
+npm run build
+```
 
-3. **Farmer Purchase & Quality Verification**:
-   - Navigate to the **Marketplace** (`/marketplace`). See the **AI Visual Quality Badge** alongside the **Seller Trust Score**.
-   - Open seed detail (`/seed/:id`). View the dedicated **AI Visual Seed Quality Assessment** panel, read the IEEE viability disclaimer, and click **"View Full Quality Report"**.
-   - Deposit ETH in Escrow to lock payment.
-   - In the Farmer Portal (`/farmer`), confirm delivery to release funds to the seller, and submit a 1–5 star review.
-   - The seller's trust score automatically recalculates on the review event!
+1. **Publish a soybean batch.** In the seller dashboard, enter a batch number, variety, production date, expiry date and original certificate text. Expiry must follow production and be today or later in UTC. Upload photographs and run the assessment. After changing photographs or batch identity, analyze again before selecting **Register & Publish Batch**.
+2. **Check the certificate.** Open the batch and run verification with the saved copy. Paste the original text to check an independent copy. Changing one character should produce a mismatch. Older records without saved text require manual input. A match establishes consistency with the recorded digest.
+3. **Check inventory and price.** Place a simulated order for a quantity within available stock. Confirm the remaining quantity decreases and the order total matches checkout, rounded to eight decimal places in ETH. Expired and sold-out batches cannot be purchased.
+4. **Complete delivery.** Have the seller mark the order shipped. Confirm delivery as the buyer, submit a rating, and review the seller trust history.
+
+Connected mode stores application records in SQLite. Browser demo mode uses sample assessments and session storage. Contract transactions and IPFS publication are separate from this workflow.
 
 ---
 

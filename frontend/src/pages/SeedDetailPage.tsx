@@ -1,3 +1,4 @@
+import { isExpired, orderTotal } from "../api";
 import React, { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { fetchSeedById, createOrder, fetchSeedQualityReport } from "../api";
@@ -52,7 +53,7 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
     if (id) {
       setLoading(true);
       fetchSeedById(id)
-        .then(setSeed)
+        .then(batch => { setSeed(batch); setQuantity(Math.min(25, batch.availableQuantityKg)); })
         .catch((err) => console.error("Error loading seed:", err))
         .finally(() => setLoading(false));
     }
@@ -188,7 +189,12 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
 
   const isHighRisk = (seed.sellerTrustScore || 50) < 40;
   const inrPrice = Math.round(seed.pricePerKg * 280000);
-  const totalEth = parseFloat((seed.pricePerKg * quantity).toFixed(5));
+  const totalEth = orderTotal(seed.pricePerKg, quantity);
+  const orderError = isExpired(seed.expiryDate) ? "Batch expired"
+    : seed.availableQuantityKg <= 0 ? "Out of stock"
+    : !Number.isFinite(quantity) || quantity <= 0 || quantity > seed.availableQuantityKg
+      ? "Enter a quantity within available stock"
+      : !Number.isFinite(totalEth) || totalEth <= 0 ? "Invalid order total" : "";
   const totalInr = Math.round(totalEth * 280000);
 
   return (
@@ -465,9 +471,10 @@ export const SeedDetailPage: React.FC<SeedDetailPageProps> = ({ currentAddress }
                   className="w-full"
                   isLoading={buyLoading}
                   loadingText="Confirm in your wallet…"
+                  disabled={Boolean(orderError)}
                   onClick={handleBuy}
                 >
-                  Place simulated order
+                  {orderError || "Place simulated order"}
                 </PillButton>
               </div>
             )}

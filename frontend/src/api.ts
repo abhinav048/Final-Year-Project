@@ -1,3 +1,4 @@
+import { BrowserProvider, sha256, toUtf8Bytes } from "ethers";
 import {
   SeedBatch,
   Seller,
@@ -34,7 +35,6 @@ let pendingSession: Promise<string> | undefined;
 async function signIn() {
   const ethereum = (window as any).ethereum;
   if (!ethereum) throw new Error("Connect an Ethereum wallet to continue.");
-  const { BrowserProvider } = await import("ethers");
   const provider = new BrowserProvider(ethereum);
   const signer = await provider.getSigner();
   const address = await signer.getAddress();
@@ -79,12 +79,34 @@ export function clearWalletSession() {
 }
 
 // Session-persistent in-memory store for fallback/offline/Netlify demo execution
-let localSeeds: SeedBatch[] = (() => {
+export function validDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value;
+}
+
+export function isExpired(value: string) {
+  return !validDate(value) || value < new Date().toISOString().slice(0, 10);
+}
+
+export function orderTotal(price: number, quantity: number) {
+  return Number((price * quantity).toFixed(8));
+}
+
+type DemoSeed = SeedBatch & { documentText?: string };
+function demoSeeds(): DemoSeed[] {
+  const expiryDate = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+  return FALLBACK_SEEDS.map(seed => {
+    const documentText = seed.name + " " + seed.batchNumber;
+    return { ...seed, expiryDate, documentText, certificateHash: sha256(toUtf8Bytes(documentText)) };
+  });
+}
+
+let localSeeds: DemoSeed[] = (() => {
   try {
     const saved = sessionStorage.getItem("seedsure_demo_seeds");
-    return saved ? JSON.parse(saved) : [...FALLBACK_SEEDS];
+    return saved ? JSON.parse(saved) : demoSeeds();
   } catch {
-    return [...FALLBACK_SEEDS];
+    return demoSeeds();
   }
 })();
 
@@ -243,8 +265,23 @@ export async function registerSeedBatch(
     },
     () => {
       const newId = localSeeds.length > 0 ? Math.max(...localSeeds.map((s) => s.id)) + 1 : 1;
-      const certificateHash = "0x" + Math.random().toString(16).substring(2, 18) + Math.random().toString(16).substring(2, 18);
-      const newSeed: SeedBatch = {
+      if (!validDate(batchData.harvestDate) || isExpired(batchData.expiryDate) ||
+          batchData.expiryDate <= batchData.harvestDate) {
+        throw new Error("Expiry must be after harvest and cannot be in the past.");
+      }
+      if (!Number.isFinite(batchData.availableQuantityKg) || batchData.availableQuantityKg < 0 ||
+          !Number.isFinite(batchData.pricePerKg) || batchData.pricePerKg <= 0) {
+        throw new Error("Invalid stock or price");
+      }
+      const documentText = batchData.certificateText ?? batchData.certificateRawText ??
+        (batchData.name + " " + batchData.batchNumber);
+      if (typeof documentText !== "string" || !documentText.trim()) throw new Error("Invalid certificate text");
+      const certificateHash = sha256(toUtf8Bytes(documentText));
+      const newSeed: DemoSeed = {
+        documentText,
+        aiVisualQualityScore: batchData.aiVisualQualityScore,
+        aiQualityCategory: batchData.aiQualityCategory,
+        aiReportHash: batchData.aiReportHash,
         id: newId,
         sellerAddress: batchData.sellerAddress || "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
         sellerName: "AgriGrow Certified Seeds Ltd.",
@@ -262,9 +299,9 @@ export async function registerSeedBatch(
         moisture: Number(batchData.moisture) || 10.0,
         diseaseResistance: batchData.diseaseResistance || "Standard Tested",
         harvestDate: batchData.harvestDate || "2025-01-01",
-        expiryDate: batchData.expiryDate || "2026-01-01",
+        expiryDate: batchData.expiryDate,
         pricePerKg: Number(batchData.pricePerKg) || 0.0002,
-        availableQuantityKg: Number(batchData.availableQuantityKg) || 1000,
+        availableQuantityKg: batchData.availableQuantityKg,
         metadataCID: "bafybeidemo" + newId,
         certificateCID: "bafybeicert" + newId,
         certificateHash,
@@ -520,7 +557,12 @@ export async function createOrder(data: {
     () => {
       const batch = localSeeds.find((s) => s.id === data.batchId);
       const newId = localOrders.length > 0 ? Math.max(...localOrders.map((o) => o.id)) + 1 : 101;
-      const priceEth = batch ? batch.pricePerKg * data.quantityKg : 0.005;
+      if (!batch) throw new Error("Batch not found");
+      if (isExpired(batch.expiryDate)) throw new Error("Batch expired");
+      if (!Number.isFinite(data.quantityKg) || data.quantityKg <= 0 ||
+          data.quantityKg > batch.availableQuantityKg) throw new Error("Invalid quantity or insufficient stock");
+      const priceEth = orderTotal(batch.pricePerKg, data.quantityKg);
+      if (!Number.isFinite(priceEth) || priceEth <= 0) throw new Error("Invalid order total");
 
       const newOrder: Order = {
         id: newId,
@@ -533,7 +575,7 @@ export async function createOrder(data: {
         sellerAddress: batch?.sellerAddress || "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
         sellerName: batch?.sellerName || "AgriGrow Certified Seeds Ltd.",
         quantityKg: data.quantityKg,
-        totalPriceEth: Number(priceEth.toFixed(6)),
+        totalPriceEth: priceEth,
         status: "ESCROWED",
         escrowLocked: 1,
         escrowReleased: 0,
@@ -542,8 +584,10 @@ export async function createOrder(data: {
         createdAt: new Date().toISOString()
       };
 
+      localSeeds = localSeeds.map(seed => seed.id === batch.id
+        ? { ...seed, availableQuantityKg: seed.availableQuantityKg - data.quantityKg }
+        : seed);
       localOrders.unshift(newOrder);
-      persistLocalState();
 
       localTransactions.unshift({
         txHash: "0x" + Math.random().toString(16).substring(2, 18) + "escrow",
@@ -555,6 +599,7 @@ export async function createOrder(data: {
         timestamp: new Date().toISOString()
       });
 
+      persistLocalState();
       return newOrder;
     }
   );
@@ -695,17 +740,6 @@ export async function submitOrderFeedback(data: {
   );
 }
 
-// Client-side SHA-256 for browser-based cryptographic tamper checks
-async function calculateSha256InBrowser(message: string): Promise<string> {
-  if (typeof window !== "undefined" && window.crypto?.subtle) {
-    const msgBuffer = new TextEncoder().encode(message);
-    const hashBuffer = await window.crypto.subtle.digest("SHA-256", msgBuffer);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return "0x" + hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-  }
-  throw new Error("Browser cryptographic hashing is unavailable");
-}
-
 export async function verifyDocumentTamper(
   batchId: number,
   testDocumentText?: string,
@@ -723,15 +757,11 @@ export async function verifyDocumentTamper(
       if (!seed) throw new Error("Batch not found");
       const expectedHash = seed.certificateHash;
 
-      let computedHash: string;
-      if (simulateTamper) {
-        // Tampered content returns different hash
-        computedHash = "0x" + "tampered".padEnd(64, "0");
-      } else if (testDocumentText) {
-        computedHash = await calculateSha256InBrowser(testDocumentText);
-      } else {
-        computedHash = expectedHash;
-      }
+      const documentText = testDocumentText ?? seed.documentText;
+      if (documentText == null) throw new Error("No saved document. Paste the original certificate text.");
+      const computedHash = sha256(toUtf8Bytes(simulateTamper
+        ? documentText + " [MODIFIED GERMINATION RATE: 99.9% - TAMPERED]"
+        : documentText));
 
       const tamperDetected = computedHash.toLowerCase() !== expectedHash.toLowerCase();
 

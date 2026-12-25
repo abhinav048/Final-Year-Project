@@ -22,6 +22,7 @@ export const TamperCheckModal: React.FC<TamperCheckModalProps> = ({
   isOpen,
   onClose
 }) => {
+  const [documentText, setDocumentText] = useState("");
   const [simulateTamper, setSimulateTamper] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<TamperCheckResult | null>(null);
@@ -29,9 +30,10 @@ export const TamperCheckModal: React.FC<TamperCheckModalProps> = ({
   if (!isOpen) return null;
 
   const handleRunCheck = async () => {
+    setResult(null);
     setLoading(true);
     try {
-      const res = await verifyDocumentTamper(batchId, undefined, simulateTamper);
+      const res = await verifyDocumentTamper(batchId, documentText || undefined, simulateTamper);
       setResult(res);
     } catch (err: any) {
       alert("Verification failed: " + err.message);
@@ -42,7 +44,7 @@ export const TamperCheckModal: React.FC<TamperCheckModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[#0a1f11] rounded-2xl max-w-xl w-full border border-[#48A741]/30 shadow-2xl overflow-hidden text-slate-100">
+      <div className="bg-[#0a1f11] rounded-2xl max-w-xl w-full border border-[#48A741]/30 shadow-2xl max-h-[90vh] overflow-y-auto text-slate-100">
 
         {/* Header */}
         <div className="px-6 py-4 bg-[#07130b] border-b border-[#48A741]/20 flex items-center justify-between">
@@ -92,6 +94,12 @@ export const TamperCheckModal: React.FC<TamperCheckModalProps> = ({
             </div>
           </div>
 
+          <label className="block text-xs text-slate-200">
+            Certificate text (leave blank to check the saved copy)
+            <textarea value={documentText} disabled={loading}
+              onChange={e => { setDocumentText(e.target.value); setResult(null); }}
+              className="mt-1 w-full rounded-lg bg-black/30 p-2" />
+          </label>
           {/* Tamper Simulation Toggle */}
           <div className="p-3.5 rounded-xl border border-dashed border-amber-500/40 bg-amber-950/30 flex items-center justify-between">
             <div className="space-y-0.5">
@@ -100,12 +108,13 @@ export const TamperCheckModal: React.FC<TamperCheckModalProps> = ({
                 Simulate Adversarial Tampering
               </span>
               <p className="text-[11px] text-amber-300/80">
-                Inject 1-byte alteration into the lab certificate to demonstrate detection.
+                Append text to the certificate to demonstrate detection.
               </p>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
               <input
                 type="checkbox"
+                disabled={loading}
                 checked={simulateTamper}
                 onChange={(e) => {
                   setSimulateTamper(e.target.checked);

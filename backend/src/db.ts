@@ -71,6 +71,11 @@ export function initDatabase() {
       FOREIGN KEY (sellerAddress) REFERENCES sellers(address)
     );
 
+    CREATE TABLE IF NOT EXISTS seed_certificates (
+      batchId INTEGER PRIMARY KEY REFERENCES seeds(id) ON DELETE CASCADE,
+      documentText TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       batchId INTEGER NOT NULL,
@@ -601,12 +606,15 @@ function seedInitialData() {
 
   for (const seed of seedsList) {
     const certHash = computeSha256(seed.certificateText);
-    insertSeed.run({
+    const inserted = insertSeed.run({
       ...seed,
+      expiryDate: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
       certificateHash: certHash,
       isDemo: 1,
       createdAt: new Date().toISOString()
     });
+    db.prepare("INSERT INTO seed_certificates (batchId, documentText) VALUES (?, ?)")
+      .run(inserted.lastInsertRowid, seed.certificateText);
   }
 
   // Seed sample orders & feedback

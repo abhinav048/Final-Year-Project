@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { analyzeSeedQuality, registerSeedBatch } from "../api";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { analyzeSeedQuality, registerSeedBatch, isExpired, validDate } from "../api";
 import { AIQualityReport, SeedBatch } from "../types";
 import { PillButton } from "./PillButton";
 import { QualityReportModal } from "./QualityReportModal";
@@ -39,11 +39,9 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
   const [quantityKg, setQuantityKg] = useState(3000);
   const [pricePerKg, setPricePerKg] = useState(0.00032);
   const [seedOrigin, setSeedOrigin] = useState("Indore, Madhya Pradesh, India");
-  const [harvestDate, setHarvestDate] = useState("2025-05-10");
-  const [expiryDate, setExpiryDate] = useState("2026-05-10");
-  const [certText, setCertText] = useState(
-    "ICAR-IISR Official Laboratory Seed Testing Certificate. Purity 99.1%, Moisture 9.8%, Free from Yellow Mosaic Virus."
-  );
+  const [harvestDate, setHarvestDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [expiryDate, setExpiryDate] = useState("");
+  const [certText, setCertText] = useState("");
 
   // Images state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -57,6 +55,15 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
   const [publishing, setPublishing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Ignore late inference responses after the seller edits the assessed batch.
+  const revision = useRef(0);
+  useLayoutEffect(() => {
+    revision.current++;
+    setActiveReport(null);
+    setSuccessMsg(null);
+    setModalReport(null);
+  }, [currentAddress, batchId, cropType, variety, selectedFiles, productName, harvestDate, seedOrigin]);
 
   const isSoybean = cropType.toLowerCase().includes("soybean");
 
@@ -97,6 +104,8 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
       return;
     }
 
+    const requestedRevision = revision.current;
+    setActiveReport(null);
     setAnalyzing(true);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -114,6 +123,10 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
 
       const result = await analyzeSeedQuality(formData);
 
+      if (requestedRevision !== revision.current) {
+        setErrorMsg("Batch details changed. Analyze the updated batch before publishing.");
+        return;
+      }
       setActiveReport(result);
       setSuccessMsg(`Analysis complete! Visual Quality Score: ${result.visualQualityScore}/100 (${result.qualityCategory}). Review report below.`);
     } catch (err: any) {
@@ -130,6 +143,15 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
       return;
     }
 
+    if (!validDate(harvestDate) || isExpired(expiryDate) || expiryDate <= harvestDate) {
+      setErrorMsg("Choose an expiry date after production and no earlier than today.");
+      return;
+    }
+    if (!certText.trim()) {
+      setErrorMsg("Enter the certificate text before publishing.");
+      return;
+    }
+    setErrorMsg(null);
     setPublishing(true);
     try {
       await registerSeedBatch({
@@ -148,7 +170,7 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
         expiryDate: expiryDate,
         pricePerKg: Number(pricePerKg),
         availableQuantityKg: Number(quantityKg),
-        certificateRawText: certText,
+        certificateText: certText,
         seedOrigin: seedOrigin,
         aiVisualQualityScore: activeReport.visualQualityScore,
         aiQualityCategory: activeReport.qualityCategory,
@@ -163,6 +185,8 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
       alert(`Batch #${batchId} saved with AI Visual Quality Score (${activeReport.visualQualityScore}/100). Seller trust score recalculated.`);
       setActiveReport(null);
       setSelectedFiles([]);
+      setCertText("");
+      setExpiryDate("");
       setPreviewUrls([]);
       setBatchId(`SOY-${Math.floor(1000 + Math.random() * 9000)}`);
       if (onBatchRegistered) onBatchRegistered();
@@ -300,6 +324,18 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
               className="w-full p-2.5 text-xs rounded-xl border border-[#E1E6DA] bg-white text-xs"
             />
           </div>
+          <label className="text-xs font-bold">
+            Expiry Date
+            <input type="date" value={expiryDate} min={new Date().toISOString().slice(0, 10)}
+              onChange={e => setExpiryDate(e.target.value)}
+              className="mt-1 w-full p-2.5 rounded-xl border border-[#E1E6DA] bg-white" />
+          </label>
+          <label className="text-xs font-bold">
+            Certificate Text
+            <textarea value={certText} onChange={e => setCertText(e.target.value)}
+              placeholder="Paste the original certificate text"
+              className="mt-1 w-full p-2.5 rounded-xl border border-[#E1E6DA] bg-white" />
+          </label>
         </div>
 
         {/* Crop Type Guard Banner (§4: Initially enable ViT assessment only for soybean) */}
@@ -420,7 +456,7 @@ export const SeedQualityAssessmentModule: React.FC<SeedQualityAssessmentModulePr
               variant="primary"
               size="md"
               withArrow
-              disabled={!isSoybean || selectedFiles.length === 0 || analyzing}
+              disabled={!isSoybean || selectedFiles.length === 0 || analyzing || publishing}
               isLoading={analyzing}
               onClick={handleAnalyze}
             >

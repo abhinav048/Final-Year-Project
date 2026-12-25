@@ -276,6 +276,16 @@ router.get("/seeds/:id", (req: Request, res: Response) => {
 });
 
 // POST /api/seeds (Register New Seed Batch)
+function validDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function unexpired(value: unknown) {
+  return validDate(value) && value >= new Date().toISOString().slice(0, 10);
+}
+
 router.post("/seeds", requireWallet, (req: Request, res: Response) => {
   let {
     sellerAddress, name, cropType, variety, batchNumber, manufacturer,
@@ -291,6 +301,13 @@ router.post("/seeds", requireWallet, (req: Request, res: Response) => {
   }
 
   if (!sameWallet(sellerAddress, res.locals.wallet)) return res.sendStatus(403);
+  if (!validDate(harvestDate) || !unexpired(expiryDate) || expiryDate <= harvestDate) {
+    return res.status(400).json({ success: false, error: "Expiry must be after harvest and cannot be in the past." });
+  }
+  const documentText = certificateText ?? req.body.certificateRawText ?? (name + " " + batchNumber);
+  if (typeof documentText !== "string" || !documentText.trim()) {
+    return res.status(400).json({ success: false, error: "Invalid certificate text" });
+  }
   // Check seller trust score gating
   const seller = db.prepare("SELECT * FROM sellers WHERE lower(address) = lower(?)").get(sellerAddress) as any;
   if (!seller) {
@@ -306,6 +323,11 @@ router.post("/seeds", requireWallet, (req: Request, res: Response) => {
         WHERE reportHash = ? AND lower(sellerAddress) = lower(?) AND batchNumber = ? AND batchId IS NULL`)
       .get(submittedReportHash, seller.address, batchNumber) as any
     : undefined;
+  if (submittedReportHash != null && (!report ||
+      report.cropType.toLowerCase() !== String(cropType).trim().toLowerCase() ||
+      report.variety !== (variety || "Soybean"))) {
+    return res.status(409).json({ success: false, error: "Assessment does not match this batch. Analyze again." });
+  }
   const aiVisualQualityScore = report?.visualQualityScore;
   const aiQualityCategory = report?.qualityCategory;
   const aiReportCID = report?.reportCID;
@@ -314,7 +336,7 @@ router.post("/seeds", requireWallet, (req: Request, res: Response) => {
   const aiAnalyzedAt = report?.createdAt;
   const aiClassDistributionJson = report?.distributionJson;
 
-  const certHash = computeSha256(certificateText || `${name}-${batchNumber}-${Date.now()}`);
+  const certHash = computeSha256(documentText);
 
   try {
     const info = db.transaction(() => {
@@ -343,6 +365,8 @@ router.post("/seeds", requireWallet, (req: Request, res: Response) => {
         seedOrigin || null
       );
 
+      db.prepare("INSERT INTO seed_certificates (batchId, documentText) VALUES (?, ?)")
+        .run(info.lastInsertRowid, documentText);
       if (report) db.prepare("UPDATE seed_quality_reports SET batchId = ? WHERE id = ?").run(info.lastInsertRowid, report.id);
 
       // Increment seller totalBatchesCount
@@ -591,6 +615,10 @@ router.post("/orders", requireWallet, requireSimulatedEscrow, (req: Request, res
 
   const seed = db.prepare("SELECT * FROM seeds WHERE id = ?").get(batchId) as any;
   if (!seed) return res.status(404).json({ success: false, error: "Seed batch not found" });
+
+  if (!unexpired(seed.expiryDate)) {
+    return res.status(409).json({ success: false, error: "This batch has expired or has an invalid expiry date." });
+  }
 
   const seller = db.prepare("SELECT * FROM sellers WHERE address = ?").get(seed.sellerAddress) as any;
   if (!seller) return res.status(404).json({ success: false, error: "Seller not found" });
@@ -867,7 +895,12 @@ router.post("/ipfs/verify-tamper", (req: Request, res: Response) => {
   const seed = db.prepare("SELECT * FROM seeds WHERE id = ?").get(batchId) as any;
   if (!seed) return res.status(404).json({ success: false, error: "Seed batch not found" });
 
-  let textToHash = testDocumentText || seed.name + " " + seed.batchNumber;
+  const stored = db.prepare("SELECT documentText FROM seed_certificates WHERE batchId = ?")
+    .get(batchId) as { documentText: string } | undefined;
+  let textToHash = testDocumentText ?? stored?.documentText;
+  if (textToHash == null) {
+    return res.status(422).json({ success: false, error: "No saved document. Paste the original certificate text." });
+  }
   if (simulateTamper) {
     // Inject subtle tampering string to demonstrate detection
     textToHash += " [MODIFIED GERMINATION RATE: 99.9% - TAMPERED]";

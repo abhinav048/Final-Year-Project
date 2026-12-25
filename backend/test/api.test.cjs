@@ -54,18 +54,32 @@ test("wallet sessions enforce seller ownership and administrator access", { time
   const verification = `/sellers/${seller.address}/verify`;
   assert.equal((await request(verification, { body: {}, token: sellerToken })).status, 403);
   assert.equal((await request(verification, { body: {}, token: adminToken })).status, 200);
-  const batch = await request("/seeds", {
-    token: sellerToken,
-    body: {
+  const listing = {
       sellerAddress: seller.address, name: "Soybean", cropType: "Soybean", variety: "Test",
       batchNumber: "TEST-1", manufacturer: "Test Seller", germinationRate: 90, purity: 90,
       vigor: 90, moisture: 10, diseaseResistance: "Unknown", harvestDate: "2025-01-01",
-      expiryDate: "2030-01-01", pricePerKg: 0.01, availableQuantityKg: 10, aiVisualQualityScore: 100
-    }
-  });
+      expiryDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      pricePerKg: 0.00012345, availableQuantityKg: 10, aiVisualQualityScore: 100,
+      certificateText: "Original certificate 123"
+  };
+  const publish = overrides => request("/seeds", { token: sellerToken, body: { ...listing, ...overrides } });
+  for (const expiryDate of ["2025-02-01", "2099-02-30", ""]) {
+    assert.equal((await publish({ expiryDate })).status, 400);
+  }
+  assert.equal((await publish({ aiReportHash: "stale" })).status, 409);
+  const batch = await publish({});
   assert.equal(batch.status, 200);
   const { data: seed } = await batch.json();
   assert.equal(seed.aiVisualQualityScore, null);
+  const verify = async overrides => {
+    const response = await request("/ipfs/verify-tamper", { body: { batchId: seed.id, ...overrides } });
+    assert.equal(response.status, 200);
+    return (await response.json()).data.status;
+  };
+  assert.equal(await verify({}), "PASS");
+  assert.equal(await verify({ testDocumentText: listing.certificateText }), "PASS");
+  assert.equal(await verify({ testDocumentText: "changed" }), "FAIL");
+  assert.equal(await verify({ simulateTamper: true }), "FAIL");
   const orderBody = {
     batchId: seed.id, quantityKg: 2, buyerAddress: admin.address,
     requestId: require("node:crypto").randomUUID()
@@ -73,6 +87,7 @@ test("wallet sessions enforce seller ownership and administrator access", { time
   const order = await request("/orders", { token: adminToken, body: orderBody });
   assert.equal(order.status, 200);
   const { data: first } = await order.json();
+  assert.equal(first.totalPriceEth, 0.0002469);
   const { data: repeated } = await (await request("/orders", { token: adminToken, body: orderBody })).json();
   assert.equal(repeated.orderId, first.orderId);
   assert.equal(first.executionMode, "simulated");

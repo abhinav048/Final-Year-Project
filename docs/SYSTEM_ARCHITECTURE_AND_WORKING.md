@@ -31,6 +31,7 @@ The browser requests a short-lived, single-use challenge and signs it with its w
 | Storage | Contents and invariants |
 | --- | --- |
 | `sellers`, `seeds` | Seller identity and status, batch metadata and inventory, certification status, and linked quality report references. |
+| `seed_certificates` | Original text for each newly registered batch, keyed by batch ID. The corresponding SHA-256 digest is stored with the seed. |
 | `orders`, `feedback`, `disputes` | Simulated order state and participants. Feedback and dispute records are unique per order. Order creation can be retried with the same request ID. |
 | `seed_quality_reports` | Image predictions, class distribution, weighted score, model version, timestamp, and report hash. The API accepts linked report values from storage. |
 | `trust_score_history` | Previous and current score, features, version, evidence hash, trigger, and reason. |
@@ -92,8 +93,25 @@ For a contract order, the buyer submits ETH and the marketplace reserves invento
 
 The public batch page displays SQLite certification status. The separate registry check verifies a supplied certificate digest against the expected Ethereum network and reports digest match and certification status independently. RPC errors produce an unavailable result. A matching digest establishes document integrity against the registered value. Physical seed authenticity requires an evidence chain outside the contract.
 
-## 6. Verification and production readiness
+## 6. Batch publication and checkout
 
-The frontend and backend builds pass. The API regression test verifies signed sessions, role restrictions, seller registration, report input handling, simulated order idempotency, delivery, and feedback. The local contract suite passes 13 tests, including settlement credits, withdrawals, disputes, and purchase pausing. Python syntax was checked separately. Live model performance, public-network deployment, and real-funds settlement were outside that verification.
+A seller enters the production and expiry dates and pastes the certificate text. The API requires valid calendar dates and an expiry date after production. A batch remains eligible through its expiry date in UTC. Checkout checks the date again so a listing that expires after registration cannot be ordered.
+
+The seller dashboard clears the current assessment when photographs, batch identity, seller, origin or production date change. It discards late responses for an earlier selection. When a report hash is supplied, the API checks that the saved report is unused and matches the seller, batch number, crop and variety. A mismatch returns HTTP 409. The seller must analyze the current batch again.
+
+The local verification endpoint hashes the pasted text or the saved copy when the field is blank. Spaces and line breaks affect the result. If neither copy is available, the API returns HTTP 422. For older records, the operator needs the original text. A digest cannot restore missing text. A legacy digest generated from placeholder information may still fail comparison.
+
+Checkout and both simulated order implementations round the product of price per kilogram and quantity to eight decimal places in ETH. For example, 2 kg at 0.00012345 ETH/kg costs 0.00024690 ETH. A successful purchase reserves stock. In browser demo mode, the remaining quantity is local to the session. In connected mode, SQLite updates inventory and creates the order in a single transaction.
+
+## 7. Verification and production readiness
+
+| Command from the repository root | Scope |
+| --- | --- |
+| `npm --prefix frontend test` | Demo certificate comparison, expiry at publication and purchase, eight-decimal totals, repeat purchases and insufficient stock. |
+| `npm --prefix backend test` | In-memory API checks for wallet access, invalid dates, unmatched reports, certificate changes, order totals, retries, delivery and feedback. |
+| `npm --prefix blockchain test` | Thirteen local contract tests covering registries, escrow, disputes, withdrawals and purchase pausing. |
+| `npm run build` | TypeScript compilation and frontend production bundle. |
+
+These checks exclude end-to-end browser interactions, live model accuracy, public-network deployment and real-funds settlement.
 
 Before accepting real funds, deploy and verify updated contracts on a test network, review contract security independently, reconcile any existing funds and orders, and establish confirmation-aware synchronization between Ethereum and the API. Configure HTTPS, operational wallet custody, persistent backups, and shared session and rate-limit storage before a multi-instance rollout. See [Environment configuration](ENV.md).
